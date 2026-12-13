@@ -1,0 +1,1660 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#173D2E">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="สมุดงานของฉัน">
+<title>สมุดงานของฉัน</title>
+<script>
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
+  }
+</script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#22312A; --mut:#7A877F; --line:#E3EBE5; --bg:#F1F5F2; --brand:#173D2E; --g:#1E8A5E; --r:#D64545; --o:#C2410C; }
+  * { box-sizing:border-box; margin:0; font-family:'IBM Plex Sans Thai','Noto Sans Thai',sans-serif; }
+  body { background:var(--bg); color:var(--ink); min-height:100vh; }
+  button { cursor:pointer; }
+  .app { display:flex; min-height:100vh; }
+  /* เมนูข้าง (จอใหญ่) / เมนูล่าง (มือถือ) */
+  .nav { position:fixed; z-index:20; background:#fff; border-top:1px solid var(--line); left:0; right:0; bottom:0; display:flex; padding:4px 2px calc(4px + env(safe-area-inset-bottom)); }
+  .nav button { flex:1; border:none; background:transparent; padding:6px 0 4px; font-size:10.5px; color:var(--mut); display:flex; flex-direction:column; align-items:center; gap:1px; position:relative; }
+  .nav button .ic { font-size:20px; line-height:1.15; }
+  .nav button.on { color:var(--brand); font-weight:700; }
+  .nav .brand, .nav .sync-side { display:none; }
+  .nav .badge, .badge { min-width:17px; padding:0 5px; border-radius:9px; background:var(--r); color:#fff; font-size:10.5px; line-height:17px; font-weight:700; }
+  .nav button .badge { position:absolute; top:2px; left:55%; }
+  .main { flex:1; min-width:0; padding:14px 12px 96px; max-width:980px; width:100%; margin:0 auto; }
+  @media (min-width:900px) {
+    .nav { top:0; bottom:0; right:auto; width:220px; flex-direction:column; border-top:none; border-right:1px solid var(--line); padding:18px 10px; gap:2px; }
+    .nav .brand { display:block; font-weight:700; font-size:20px; padding:0 10px 14px; }
+    .nav .brand span { color:var(--g); }
+    .nav button { flex:none; flex-direction:row; gap:10px; font-size:15px; padding:10px 12px; border-radius:10px; text-align:left; }
+    .nav button .ic { font-size:18px; }
+    .nav button.on { background:#E7F6EE; }
+    .nav button .badge { position:static; margin-left:auto; }
+    .nav .sync-side { display:block; margin-top:auto; font-size:12.5px; color:var(--mut); padding:8px 10px; }
+    .main { margin-left:220px; padding:22px 28px 40px; width:calc(100% - 220px); max-width:none; }
+    .main-in { max-width:900px; margin:0 auto; }
+  }
+  h1 { font-size:21px; letter-spacing:-.3px; }
+  .top { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+  .chip { font-size:12px; padding:4px 10px; border-radius:999px; background:#fff; border:1px solid var(--line); color:var(--mut); white-space:nowrap; }
+  .chip.ok { color:var(--g); border-color:#BFE3D0; } .chip.err { color:var(--r); border-color:#F2C0C0; } .chip.wait { color:#9A6B00; border-color:#F0DCA8; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:18px; padding:16px; margin-bottom:12px; }
+  .card h2 { font-size:16px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .grid { display:grid; gap:12px; grid-template-columns:1fr; }
+  @media (min-width:700px) { .grid.c2 { grid-template-columns:1fr 1fr; } .grid.c3 { grid-template-columns:repeat(3,1fr); } }
+  .hero { border-radius:20px; padding:18px 20px; color:#fff; background:var(--brand); margin-bottom:12px; }
+  .hero.neg { background:#4A1E1E; }
+  .hero .l { font-size:13.5px; opacity:.85; } .hero .v { font-size:36px; font-weight:700; letter-spacing:-1px; margin:2px 0 8px; }
+  .hero .row { display:flex; gap:16px; flex-wrap:wrap; font-size:13.5px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px; margin-bottom:12px; }
+  .stat { background:#fff; border:1px solid var(--line); border-radius:14px; padding:10px 12px; }
+  .stat .k { font-size:12px; color:var(--mut); } .stat .v { font-size:17px; font-weight:700; margin-top:2px; }
+  .btn { padding:10px 16px; border-radius:10px; border:1px solid #D8E2DB; background:#fff; font-size:14px; color:#33443B; }
+  .btn.pri { background:var(--brand); color:#fff; border-color:var(--brand); font-weight:600; }
+  .btn.g { background:var(--g); color:#fff; border-color:var(--g); font-weight:600; }
+  .btn.danger { color:var(--r); border-color:#F2C0C0; }
+  .btn.sm { padding:6px 12px; font-size:13px; }
+  .fab { position:fixed; right:16px; bottom:calc(76px + env(safe-area-inset-bottom)); z-index:15; width:56px; height:56px; border-radius:50%; border:none; background:var(--g); color:#fff; font-size:30px; box-shadow:0 4px 14px rgba(0,0,0,.3); line-height:1; }
+  @media (min-width:900px) { .fab { bottom:28px; right:32px; } }
+  .month { display:flex; align-items:center; gap:4px; }
+  .month b { min-width:130px; text-align:center; font-size:15px; }
+  .nb { width:34px; height:34px; border-radius:10px; border:1px solid #D8E2DB; background:#fff; font-size:18px; }
+  .dayh { display:flex; justify-content:space-between; font-size:13px; font-weight:600; color:#5C6B62; padding:4px 2px; border-bottom:1px dashed var(--line); margin:12px 0 2px; }
+  .row-i { display:flex; align-items:center; gap:10px; padding:9px 2px; cursor:pointer; border-radius:8px; }
+  .row-i:active { background:#F4F8F5; }
+  .em { width:38px; height:38px; border-radius:10px; background:var(--bg); display:flex; align-items:center; justify-content:center; font-size:17px; flex-shrink:0; }
+  .rm { flex:1; min-width:0; } .rt { font-weight:500; font-size:14.5px; word-break:break-word; } .rs { font-size:12.5px; color:#8A978F; margin-top:1px; }
+  .ra { font-weight:600; white-space:nowrap; font-size:14.5px; }
+  .inc { color:var(--g); } .exp { color:#B33A3A; } .od { color:var(--r); font-weight:600; }
+  .tag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:999px; background:#EEF3EF; color:#5C6B62; margin-left:4px; vertical-align:1px; }
+  .tag.w { background:#FFF1E0; color:#9A5A10; }
+  .empty { color:#8A978F; font-size:14px; text-align:center; padding:18px 0; }
+  .bar { height:8px; background:#EEF3EF; border-radius:6px; overflow:hidden; margin:3px 0 9px; } .bar > div { height:100%; border-radius:6px; background:var(--r); }
+  .chk { width:28px; height:28px; border-radius:50%; border:2px solid #B9C4BD; background:#fff; flex-shrink:0; font-size:15px; color:#fff; line-height:1; padding:0; }
+  .chk.done { background:var(--g); border-color:var(--g); }
+  .grp { font-size:13px; font-weight:700; padding:4px 2px; margin:12px 0 2px; border-bottom:1px dashed var(--line); }
+  .banner { background:#FFF1E0; border:1px solid #F2C98F; color:#7A4A10; border-radius:12px; padding:10px 14px; font-size:14px; margin-bottom:12px; cursor:pointer; font-weight:500; }
+  .notice { background:#FFF7E6; border:1px solid #F0DCA8; color:#7A5E1E; border-radius:12px; padding:10px 14px; font-size:13px; margin-bottom:12px; line-height:1.55; }
+  input, select, textarea { width:100%; padding:11px 12px; border-radius:10px; border:1px solid #D8E2DB; background:#FBFDFB; font-size:16px; }
+  textarea { min-height:96px; resize:vertical; line-height:1.5; }
+  input:focus, select:focus, textarea:focus { outline:2px solid var(--g); outline-offset:1px; }
+  .f { margin-bottom:10px; } .f label { display:block; font-size:12.5px; color:var(--mut); margin-bottom:3px; }
+  .frow { display:flex; gap:8px; } .frow .f { flex:1; min-width:0; }
+  .cb { display:flex; align-items:center; gap:8px; font-size:14.5px; } .cb input { width:20px; height:20px; }
+  .sheet-bg { position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:50; display:flex; align-items:flex-end; justify-content:center; }
+  .sheet { background:#fff; width:100%; max-width:520px; max-height:92vh; overflow:auto; border-radius:20px 20px 0 0; padding:18px 16px calc(18px + env(safe-area-inset-bottom)); }
+  @media (min-width:700px) { .sheet-bg { align-items:center; } .sheet { border-radius:20px; } }
+  .sheet h3 { font-size:17px; margin-bottom:12px; }
+  .toast { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:var(--brand); color:#fff; padding:10px 18px; border-radius:999px; font-size:14px; box-shadow:0 4px 14px rgba(0,0,0,.25); opacity:0; transition:opacity .25s; pointer-events:none; z-index:99; max-width:90vw; text-align:center; }
+  .toast.show { opacity:1; }
+  .search { margin-bottom:10px; }
+  .help { font-size:13px; color:var(--mut); line-height:1.6; }
+  .sp { height:8px; }
+  .rtable { display:none; width:100%; border-collapse:collapse; font-size:14px; }
+  .rtable th { text-align:right; font-size:12px; color:var(--mut); font-weight:600; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  .rtable td { text-align:right; padding:9px 8px; border-bottom:1px dashed var(--line); white-space:nowrap; }
+  .rtable th:first-child, .rtable td:first-child, .rtable th.l, .rtable td.l { text-align:left; }
+  .rtable tr.rr { cursor:pointer; } .rtable tr.rr:hover { background:#F4F8F5; }
+  @media (min-width:700px) { .rtable { display:table; } .rcards { display:none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="nav" id="nav"></nav>
+  <main class="main"><div class="main-in" id="view"></div></main>
+</div>
+<div class="toast" id="toast"></div>
+<div id="modal"></div>
+
+<script>
+// ============================================================
+//  ข้อมูลเดิมจากไฟล์ "บันทึกรวม" (นำเข้าครั้งเดียวจากหน้าตั้งค่า)
+// ============================================================
+const SEED = {
+"money": [
+{
+"id": "seed-money-001",
+"date": "2026-11-23",
+"type": "expense",
+"category": "บิล/สาธารณูปโภค",
+"note": "ค่า dtac รายเดือน",
+"amount": 373.0,
+"budget": 1
+},
+{
+"id": "seed-money-002",
+"date": "2026-11-23",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ตับหมูให้แม่",
+"amount": 70.0,
+"budget": 1
+},
+{
+"id": "seed-money-003",
+"date": "2026-11-23",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ค่าอาหารน้องเฟิร์น (ส้มตำหนองคาย)",
+"amount": 150.0,
+"budget": 1
+},
+{
+"id": "seed-money-004",
+"date": "2026-11-23",
+"type": "expense",
+"category": "เครื่องแต่งกาย/ความงาม",
+"note": "เครื่องสำอางและยาย้อมผม",
+"amount": 296.0,
+"budget": 1
+},
+{
+"id": "seed-money-005",
+"date": "2026-11-23",
+"type": "expense",
+"category": "เครื่องแต่งกาย/ความงาม",
+"note": "ค่าย้อมและทำสีผม (ร้านน้องเร)",
+"amount": 350.0,
+"budget": 1
+},
+{
+"id": "seed-money-006",
+"date": "2026-11-24",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ก๋วยเตี๋ยว",
+"amount": 170.0,
+"budget": 1
+},
+{
+"id": "seed-money-007",
+"date": "2026-11-24",
+"type": "expense",
+"category": "เครื่องแต่งกาย/ความงาม",
+"note": "ไอศครีม",
+"amount": 20.0,
+"budget": 1
+},
+{
+"id": "seed-money-008",
+"date": "2026-11-24",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ถั่วต้ม",
+"amount": 20.0,
+"budget": 1
+},
+{
+"id": "seed-money-009",
+"date": "2026-11-24",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ก๋วยเตี๋ยว (รายการที่สอง)",
+"amount": 55.0,
+"budget": 1
+},
+{
+"id": "seed-money-010",
+"date": "2026-11-24",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ส้มโอ",
+"amount": 50.0,
+"budget": 1
+},
+{
+"id": "seed-money-011",
+"date": "2026-11-25",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ข้าวมื้อเที่ยง",
+"amount": 65.0,
+"budget": 1
+},
+{
+"id": "seed-money-012",
+"date": "2026-11-25",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ผัดหมู",
+"amount": 30.0,
+"budget": 1
+},
+{
+"id": "seed-money-013",
+"date": "2026-11-26",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ค่าข้าว",
+"amount": 55.0,
+"budget": 1
+},
+{
+"id": "seed-money-014",
+"date": "2026-11-27",
+"type": "expense",
+"category": "สุขภาพ/ยา",
+"note": "ค่ารักษาส่วนเกิน (ของตัวเอง)",
+"amount": 100.0,
+"budget": 1
+},
+{
+"id": "seed-money-015",
+"date": "2026-11-29",
+"type": "expense",
+"category": "เครื่องแต่งกาย/ความงาม",
+"note": "ชุดไทย",
+"amount": 1030.0,
+"budget": 1
+},
+{
+"id": "seed-money-016",
+"date": "2026-11-29",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "กาแฟ 1 แก้ว",
+"amount": 89.0,
+"budget": 1
+},
+{
+"id": "seed-money-017",
+"date": "2026-11-29",
+"type": "expense",
+"category": "ของใช้ในบ้าน",
+"note": "สินค้าที่โลตัส (จ่ายด้วยบัตรเครดิต จำยอดไม่ได้ ประมาณ 600 บาทกว่า) (ประมาณ ยังไม่ยืนยัน)",
+"amount": 600.0,
+"budget": 1
+},
+{
+"id": "seed-money-018",
+"date": "2026-11-30",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ก๋วยเตี๋ยว",
+"amount": 65.0,
+"budget": 1
+},
+{
+"id": "seed-money-019",
+"date": "2026-11-30",
+"type": "expense",
+"category": "ทำบุญ/ช่วยเหลือ",
+"note": "ช่วยเหลือลูกศิษย์",
+"amount": 1000.0,
+"budget": 1
+},
+{
+"id": "seed-money-020",
+"date": "2026-12-01",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ราเมน",
+"amount": 108.0,
+"budget": 1
+},
+{
+"id": "seed-money-021",
+"date": "2026-12-01",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "นมโอ๊ต (ท็อป)",
+"amount": 120.0,
+"budget": 1
+},
+{
+"id": "seed-money-022",
+"date": "2026-12-01",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ขนมร้านเหมือนฝัน",
+"amount": 350.0,
+"budget": 1
+},
+{
+"id": "seed-money-023",
+"date": "2026-12-01",
+"type": "expense",
+"category": "ของใช้ในบ้าน",
+"note": "ของใช้ในบ้าน (ร้านเมน)",
+"amount": 380.0,
+"budget": 1
+},
+{
+"id": "seed-money-024",
+"date": "2026-12-01",
+"type": "expense",
+"category": "เครื่องแต่งกาย/ความงาม",
+"note": "เสื้อไทยจิตรลดา",
+"amount": 1320.0,
+"budget": 1
+},
+{
+"id": "seed-money-025",
+"date": "2026-12-01",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ไก่ทอดก๊ะหญิง",
+"amount": 185.0,
+"budget": 1
+},
+{
+"id": "seed-money-026",
+"date": "2026-12-01",
+"type": "expense",
+"category": "ทำบุญ/ช่วยเหลือ",
+"note": "ทำบุญงานศพผู้ใหญ่สุรินทร์ จีนไทย",
+"amount": 1000.0,
+"budget": 1
+},
+{
+"id": "seed-money-027",
+"date": "2026-12-01",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ส้มตำ",
+"amount": 115.0,
+"budget": 1
+},
+{
+"id": "seed-money-028",
+"date": "2026-12-01",
+"type": "expense",
+"category": "เครื่องแต่งกาย/ความงาม",
+"note": "เครื่องประดับ",
+"amount": 88.0,
+"budget": 1
+},
+{
+"id": "seed-money-029",
+"date": "2026-12-02",
+"type": "expense",
+"category": "เดินทาง/พัสดุ",
+"note": "ค่าพัสดุ",
+"amount": 199.0,
+"budget": 1
+},
+{
+"id": "seed-money-030",
+"date": "2026-12-02",
+"type": "expense",
+"category": "ของใช้ในบ้าน",
+"note": "ของมือสอง",
+"amount": 1350.0,
+"budget": 1
+},
+{
+"id": "seed-money-031",
+"date": "2026-12-02",
+"type": "expense",
+"category": "ของใช้ในบ้าน",
+"note": "ของมือสองเพิ่ม",
+"amount": 40.0,
+"budget": 1
+},
+{
+"id": "seed-money-032",
+"date": "2026-12-02",
+"type": "expense",
+"category": "อื่น ๆ",
+"note": "ซื้อของที่จำไม่ได้",
+"amount": 150.0,
+"budget": 1
+},
+{
+"id": "seed-money-033",
+"date": "2026-12-02",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "น้ำ",
+"amount": 28.0,
+"budget": 1
+},
+{
+"id": "seed-money-034",
+"date": "2026-12-02",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ก๋วยเตี๋ยวมื้อเย็น",
+"amount": 50.0,
+"budget": 1
+},
+{
+"id": "seed-money-035",
+"date": "2026-12-02",
+"type": "expense",
+"category": "บิล/สาธารณูปโภค",
+"note": "ค่าไฟฟ้าบ้านตัวเอง",
+"amount": 8.76,
+"budget": 1
+},
+{
+"id": "seed-money-036",
+"date": "2026-12-02",
+"type": "expense",
+"category": "บิล/สาธารณูปโภค",
+"note": "ค่าไฟฟ้าบ้านแม่",
+"amount": 1632.54,
+"budget": 1
+},
+{
+"id": "seed-money-037",
+"date": "2026-12-02",
+"type": "expense",
+"category": "บัตรเครดิต/หนี้",
+"note": "ค่าบัตรเครดิต",
+"amount": 16726.07,
+"budget": 0
+},
+{
+"id": "seed-money-038",
+"date": "2026-12-02",
+"type": "expense",
+"category": "อื่น ๆ",
+"note": "ค่าค้างจ่ายคุณวาสนา วงประเสริฐ",
+"amount": 2100.0,
+"budget": 1
+},
+{
+"id": "seed-money-039",
+"date": "2026-12-03",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ขนมและกะโป๊ะ (ข้าวเกรียบ)",
+"amount": 192.0,
+"budget": 1
+},
+{
+"id": "seed-money-040",
+"date": "2026-12-03",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ชาเขียวลาเต้",
+"amount": 45.0,
+"budget": 1
+},
+{
+"id": "seed-money-041",
+"date": "2026-12-04",
+"type": "expense",
+"category": "ทำบุญ/ช่วยเหลือ",
+"note": "ของทำบุญ",
+"amount": 140.0,
+"budget": 1
+},
+{
+"id": "seed-money-042",
+"date": "2026-12-04",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ค่าอาหารเช้า",
+"amount": 92.0,
+"budget": 1
+},
+{
+"id": "seed-money-043",
+"date": "2026-12-05",
+"type": "expense",
+"category": "สุขภาพ/ยา",
+"note": "ค่ายาแม่ (จ่ายจากบัญชีออมสิน ไม่นับในงบ)",
+"amount": 23323.0,
+"budget": 0
+},
+{
+"id": "seed-money-044",
+"date": "2026-12-05",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ไข่ไก่",
+"amount": 160.0,
+"budget": 1
+},
+{
+"id": "seed-money-045",
+"date": "2026-12-06",
+"type": "expense",
+"category": "ของใช้ในบ้าน",
+"note": "ของใช้ในบ้าน (ร้านน้องใจ)",
+"amount": 70.0,
+"budget": 1
+},
+{
+"id": "seed-money-046",
+"date": "2026-12-06",
+"type": "expense",
+"category": "ของใช้ในบ้าน",
+"note": "ของใช้ในบ้าน (ร้านเตือนใจ น้ำยาปรับผ้านุ่ม)",
+"amount": 35.0,
+"budget": 1
+},
+{
+"id": "seed-money-047",
+"date": "2026-12-06",
+"type": "expense",
+"category": "ซักรีด/บริการ",
+"note": "ซักผ้า",
+"amount": 270.0,
+"budget": 1
+},
+{
+"id": "seed-money-048",
+"date": "2026-12-06",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ตับหมูให้แม่",
+"amount": 80.0,
+"budget": 1
+},
+{
+"id": "seed-money-049",
+"date": "2026-12-07",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ก๋วยเตี๋ยว",
+"amount": 60.0,
+"budget": 1
+},
+{
+"id": "seed-money-050",
+"date": "2026-12-07",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ขนมจีนมื้อเที่ยง",
+"amount": 50.0,
+"budget": 1
+},
+{
+"id": "seed-money-051",
+"date": "2026-12-07",
+"type": "expense",
+"category": "สุขภาพ/ยา",
+"note": "ยาให้แม่",
+"amount": 130.0,
+"budget": 1
+},
+{
+"id": "seed-money-052",
+"date": "2026-12-07",
+"type": "expense",
+"category": "เครื่องแต่งกาย/ความงาม",
+"note": "ครีมทาหน้า",
+"amount": 1000.0,
+"budget": 1
+},
+{
+"id": "seed-money-053",
+"date": "2026-12-07",
+"type": "expense",
+"category": "อื่น ๆ",
+"note": "ค่าชดเชยไข่เค็ม (โอนจากงบ)",
+"amount": 2100.0,
+"budget": 1
+},
+{
+"id": "seed-money-054",
+"date": "2026-12-08",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ผัก",
+"amount": 48.0,
+"budget": 1
+},
+{
+"id": "seed-money-055",
+"date": "2026-12-08",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ปลาทู",
+"amount": 50.0,
+"budget": 1
+},
+{
+"id": "seed-money-056",
+"date": "2026-12-08",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ไส้กรอก",
+"amount": 30.0,
+"budget": 1
+},
+{
+"id": "seed-money-057",
+"date": "2026-12-09",
+"type": "expense",
+"category": "ของใช้ในบ้าน",
+"note": "DIY",
+"amount": 45.0,
+"budget": 1
+},
+{
+"id": "seed-money-058",
+"date": "2026-12-09",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "น้ำชาร้านอาหารเสน่ห์ชา",
+"amount": 105.0,
+"budget": 1
+},
+{
+"id": "seed-money-059",
+"date": "2026-12-09",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "แกงถุง",
+"amount": 45.0,
+"budget": 1
+},
+{
+"id": "seed-money-060",
+"date": "2026-12-09",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ข้าวหมูทอด",
+"amount": 60.0,
+"budget": 1
+},
+{
+"id": "seed-money-061",
+"date": "2026-12-09",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ข้าวร้านมะ",
+"amount": 50.0,
+"budget": 1
+},
+{
+"id": "seed-money-062",
+"date": "2026-12-09",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "โกปี้อินดี้",
+"amount": 45.0,
+"budget": 1
+},
+{
+"id": "seed-money-063",
+"date": "2026-12-09",
+"type": "expense",
+"category": "เครื่องแต่งกาย/ความงาม",
+"note": "แป้งคุชชั่น (จ่ายคุณศิริพร แซ่ลิ้ม)",
+"amount": 195.0,
+"budget": 1
+},
+{
+"id": "seed-money-064",
+"date": "2026-12-10",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ก๋วยเตี๋ยว",
+"amount": 150.0,
+"budget": 1
+},
+{
+"id": "seed-money-065",
+"date": "2026-12-10",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "น้ำชาตอนเย็น",
+"amount": 49.0,
+"budget": 1
+},
+{
+"id": "seed-money-066",
+"date": "2026-12-11",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ข้าวเที่ยง",
+"amount": 110.0,
+"budget": 1
+},
+{
+"id": "seed-money-067",
+"date": "2026-12-12",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "กาแฟตอนเช้า",
+"amount": 65.0,
+"budget": 1
+},
+{
+"id": "seed-money-068",
+"date": "2026-12-12",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ลูกชิ้น",
+"amount": 50.0,
+"budget": 1
+},
+{
+"id": "seed-money-069",
+"date": "2026-12-12",
+"type": "expense",
+"category": "อาหาร/เครื่องดื่ม",
+"note": "ปลา",
+"amount": 200.0,
+"budget": 1
+},
+{
+"id": "seed-money-070",
+"date": "2026-12-06",
+"type": "expense",
+"category": "ดูแลแม่",
+"note": "ค่าดูแลแม่ รอบแรก 13 วัน (ถึง 6 ธ.ค.) จ่ายพี่สาววันละ 300",
+"amount": 3900,
+"budget": 0
+},
+{
+"id": "seed-money-071",
+"date": "2026-12-13",
+"type": "expense",
+"category": "ดูแลแม่",
+"note": "ค่าดูแลแม่ รอบ 7–13 ธ.ค. 7 วัน คำนวณตามที่ตั้งไว้ — ตรวจสอบยอดจ่ายจริง",
+"amount": 2100,
+"budget": 0
+}
+],
+"work": [
+{
+"id": "seed-work-001",
+"date": "2026-11-24",
+"time": "",
+"title": "ร่วมทำกระทงที่ห้องสมุด (ฝ่ายศิลปวัฒนธรรม)",
+"kind": "วัฒนธรรม",
+"round": "1/2570",
+"status": "ยืนยันแล้ว",
+"note": ""
+},
+{
+"id": "seed-work-002",
+"date": "2026-11-24",
+"time": "17:00",
+"title": "ลอยประทีปและลอยกระทง สำนักศิลปะวัฒนธรรม",
+"kind": "วัฒนธรรม",
+"round": "1/2570",
+"status": "ยืนยันแล้ว",
+"note": "เวลา 17.00–18.00 น."
+},
+{
+"id": "seed-work-003",
+"date": "2026-11-24",
+"time": "",
+"title": "กิจกรรมเรื่องเล่าแม่ของแผ่นดิน",
+"kind": "วัฒนธรรม",
+"round": "1/2570",
+"status": "ยืนยันแล้ว",
+"note": ""
+},
+{
+"id": "seed-work-004",
+"date": "2026-11-29",
+"time": "14:00",
+"title": "อบรมออนไลน์ \"Gemini AI 101 เปิดโลก AI สู่การทำงานยุคใหม่\" (Zoom)",
+"kind": "อบรม/พัฒนาตนเอง",
+"round": "1/2570",
+"status": "ยืนยันแล้ว",
+"note": "เวลา 14.00–16.00 น."
+},
+{
+"id": "seed-work-005",
+"date": "2026-12-02",
+"time": "",
+"title": "แต่งชุดไทยวันอนุรักษ์มรดกโลก",
+"kind": "วัฒนธรรม",
+"round": "1/2570",
+"status": "ยืนยันแล้ว",
+"note": ""
+},
+{
+"id": "seed-work-006",
+"date": "2026-12-12",
+"time": "",
+"title": "อบรม AI",
+"kind": "อบรม/พัฒนาตนเอง",
+"round": "1/2570",
+"status": "รอยืนยัน",
+"note": "ยังไม่ยืนยันชื่อ เวลา สถานที่"
+}
+],
+"diary": [
+{
+"id": "seed-diary-001",
+"date": "2026-11-22",
+"text": "ทำอาหารให้แม่ ไปกินติ่มซำกับน้องเฟิร์น คาเฟ่ที่โฮมคัมมิ่ง เซ็นทรัล ส้มตำหนองคาย กลับบ้าน ช่วงเย็นจัดยาให้แม่ มีสายโทรจากแรงงานพม่า 2 สาย (ลูกน้องเก่าและลูกน้องที่หนีไปแล้ว) ขอรับเงินค่ายาง โทรกลับไปบอกให้อย่าโทรมาอีก"
+},
+{
+"id": "seed-diary-002",
+"date": "2026-11-23",
+"text": "จ่ายค่า dtac รายเดือน, ย้อมผมที่ร้านน้องเร"
+},
+{
+"id": "seed-diary-003",
+"date": "2026-11-24",
+"text": "ร่วมทำกระทงที่ห้องสมุด, ลอยประทีป, กิจกรรมเรื่องเล่าแม่ของแผ่นดิน"
+},
+{
+"id": "seed-diary-004",
+"date": "2026-11-26",
+"text": "ประชุม Zoom อาจารย์นิเทศสหกิจศึกษา 13.30-16.00 น."
+},
+{
+"id": "seed-diary-005",
+"date": "2026-11-29",
+"text": "ซื้อชุดไทยไว้ใส่วันที่ 2 ธ.ค., อบรม Gemini AI 101"
+},
+{
+"id": "seed-diary-006",
+"date": "2026-12-02",
+"text": "แต่งชุดไทยไปทำงาน, ไปแจ้งเคลมประกันที่ศูนย์ฮอนด้า (รถถูกครูดกันชนจากเหตุวันที่ 1 ธ.ค. ไม่มีใครบาดเจ็บ)"
+},
+{
+"id": "seed-diary-007",
+"date": "2026-12-03",
+"text": "วิ่งชายทะเลตอนเช้า, 09.00 สอนรายวิชาสัมมนา"
+}
+],
+"rubber": [
+{
+"id": "seed-rubber-001",
+"date": "2026-12-07",
+"status": "ขายเศษยาง",
+"kind": "เศษยาง",
+"weight": "",
+"receipt": "",
+"price": "",
+"drc": "",
+"amount": "",
+"saleDate": "",
+"share": "",
+"paid": 0,
+"note": "ยอดเงินไม่ได้จด"
+},
+{
+"id": "seed-rubber-002",
+"date": "2026-12-08",
+"status": "ตัดยาง",
+"kind": "น้ำยางสด",
+"weight": 66.5,
+"receipt": "70",
+"price": 78,
+"drc": "",
+"amount": "",
+"saleDate": "2026-12-08",
+"share": "",
+"paid": 0,
+"note": ""
+},
+{
+"id": "seed-rubber-003",
+"date": "2026-12-09",
+"status": "ตัดยาง",
+"kind": "น้ำยางสด",
+"weight": 68,
+"receipt": "80",
+"price": 79,
+"drc": "",
+"amount": "",
+"saleDate": "2026-12-09",
+"share": "",
+"paid": 0,
+"note": ""
+},
+{
+"id": "seed-rubber-004",
+"date": "2026-12-10",
+"status": "ตัดยาง",
+"kind": "น้ำยางสด",
+"weight": 91.5,
+"receipt": "84",
+"price": 79,
+"drc": "",
+"amount": "",
+"saleDate": "2026-12-10",
+"share": "",
+"paid": 0,
+"note": "93 หักออก 1.5"
+},
+{
+"id": "seed-rubber-005",
+"date": "2026-12-11",
+"status": "หยุด",
+"kind": "",
+"weight": "",
+"receipt": "",
+"price": "",
+"drc": "",
+"amount": "",
+"saleDate": "",
+"share": "",
+"paid": 0,
+"note": ""
+},
+{
+"id": "seed-rubber-006",
+"date": "2026-12-12",
+"status": "ตัดยาง",
+"kind": "น้ำยางสด",
+"weight": 40,
+"receipt": "",
+"price": "",
+"drc": "",
+"amount": "",
+"saleDate": "",
+"share": "",
+"paid": 0,
+"note": "ยังไม่มีใบรับ"
+},
+{
+"id": "seed-rubber-007",
+"date": "2026-12-12",
+"status": "ขี้ยาง",
+"kind": "ขี้ยาง",
+"weight": "",
+"receipt": "",
+"price": "",
+"drc": "",
+"amount": "",
+"saleDate": "",
+"share": "",
+"paid": 0,
+"note": "ยังไม่ทราบน้ำหนัก"
+},
+{
+"id": "seed-rubber-008",
+"date": "2026-12-13",
+"status": "หยุด",
+"kind": "",
+"weight": "",
+"receipt": "",
+"price": "",
+"drc": "",
+"amount": "",
+"saleDate": "",
+"share": "",
+"paid": 0,
+"note": "ไปงาน (ไม่ได้แจ้งว่างานอะไร)"
+}
+],
+"tasks": [
+{
+"id": "seed-task-001",
+"date": "2026-12-01",
+"time": "",
+"title": "อาจารย์ติ่งเลี้ยงตำแหน่งด็อกเตอร์ ร้านอาหารญี่ปุ่น หาดใหญ่ (แวะรับเด็กๆ)",
+"kind": "นัดหมาย",
+"lead": -1,
+"repeat": "",
+"done": 1,
+"note": "เวลายังไม่ระบุ"
+},
+{
+"id": "seed-task-002",
+"date": "2026-12-04",
+"time": "08:00",
+"title": "ทำบุญตักบาตร วันคล้ายวันพระบรมราชสมภพ ร.9 สำนักศิลปะและวัฒนธรรม มรภ.สงขลา",
+"kind": "นัดหมาย",
+"lead": -1,
+"repeat": "",
+"done": 1,
+"note": ""
+},
+{
+"id": "seed-task-003",
+"date": "2026-12-05",
+"time": "",
+"title": "นัดหมอ นพ.ณัฐพงศ์ (คุณแม่) คลินิกนายแพทย์ณัฐพงศ์ สุราษฎร์ธานี",
+"kind": "นัดหมาย",
+"lead": -1,
+"repeat": "",
+"done": 1,
+"note": ""
+},
+{
+"id": "seed-task-004",
+"date": "2026-12-14",
+"time": "07:30",
+"title": "นัดพบคุณหมอรัตนา ยื่นบัตร โรงพยาบาลสงขลานครินทร์ หาดใหญ่ (รพ.มอ.)",
+"kind": "นัดหมาย",
+"lead": 1440,
+"repeat": "",
+"done": 0,
+"note": ""
+},
+{
+"id": "seed-task-005",
+"date": "2026-12-28",
+"time": "08:45",
+"title": "อบรมจริยธรรมวิจัยในมนุษย์ (ออนไลน์ ฟรี) วันที่ 1",
+"kind": "อบรม/ประชุม",
+"lead": 1440,
+"repeat": "",
+"done": 0,
+"note": "ช่วง 08.45–15.00 น. ลงทะเบียนผ่าน QR ในโปสเตอร์ หรือ fercit.org — จำเป็นสำหรับขอทุนวิจัยร่วมกับน้องกานต์"
+},
+{
+"id": "seed-task-006",
+"date": "2026-12-29",
+"time": "09:00",
+"title": "อบรมจริยธรรมวิจัยในมนุษย์ (ออนไลน์ ฟรี) วันที่ 2",
+"kind": "อบรม/ประชุม",
+"lead": 1440,
+"repeat": "",
+"done": 0,
+"note": "ช่วง 09.00–15.30 น."
+},
+{
+"id": "seed-task-007",
+"date": "2027-03-12",
+"time": "",
+"title": "นัดหมอ รพ.ไชยา (คุณแม่) เจาะเลือด ตรวจปัสสาวะ",
+"kind": "นัดหมาย",
+"lead": 1440,
+"repeat": "",
+"done": 0,
+"note": ""
+},
+{
+"id": "seed-task-008",
+"date": "",
+"time": "",
+"title": "ลงทะเบียนอบรมจริยธรรมวิจัยในมนุษย์ (28–29 ธ.ค.)",
+"kind": "อบรม/ประชุม",
+"lead": -1,
+"repeat": "",
+"done": 0,
+"note": "เตือนเดิมวันที่ 10 ธ.ค. — ตรวจสอบว่าลงทะเบียนแล้วหรือยัง"
+},
+{
+"id": "seed-task-009",
+"date": "",
+"time": "",
+"title": "ขอไปราชการ (หนังสือขออนุมัติเดินทาง) เพื่อนิเทศนักศึกษาสหกิจ ภาค 2/2569",
+"kind": "งานต้องทำ",
+"lead": -1,
+"repeat": "",
+"done": 0,
+"note": "ยังไม่ได้ตั้งเตือนในปฏิทิน"
+},
+{
+"id": "seed-task-010",
+"date": "",
+"time": "",
+"title": "แผนไปนิเทศนักศึกษาสหกิจ",
+"kind": "งานต้องทำ",
+"lead": -1,
+"repeat": "",
+"done": 0,
+"note": "ยังไม่ร่าง รอข้อมูลจากอาจารย์"
+},
+{
+"id": "seed-task-011",
+"date": "",
+"time": "",
+"title": "ส่งบทความใบยางพารา (AJSTR) — ตรวจรอบสุดท้ายแล้วยื่น",
+"kind": "ส่งบทความ",
+"lead": -1,
+"repeat": "",
+"done": 0,
+"note": "ยังไม่ส่ง"
+},
+{
+"id": "seed-task-012",
+"date": "",
+"time": "",
+"title": "ส่ง DFD ช่วยสอน SA&D",
+"kind": "ส่งบทความ",
+"lead": -1,
+"repeat": "",
+"done": 0,
+"note": "ยังไม่ส่ง"
+},
+{
+"id": "seed-task-013",
+"date": "",
+"time": "",
+"title": "บทความ UTAUT2 Generative AI (เป้า Scopus)",
+"kind": "ส่งบทความ",
+"lead": -1,
+"repeat": "",
+"done": 0,
+"note": "กำลังทำ (ทบทวน UTAUT2 และ DFD)"
+},
+{
+"id": "seed-task-014",
+"date": "",
+"time": "",
+"title": "บทความ PM2.5 (วารสาร JPAGS)",
+"kind": "ส่งบทความ",
+"lead": -1,
+"repeat": "",
+"done": 1,
+"note": "ส่งฉบับแก้ไขแล้ว"
+},
+{
+"id": "seed-task-015",
+"date": "",
+"time": "",
+"title": "จ่ายค่าดูแลแม่ให้พี่สาว วันละ 300 บาท (จนถึงวันที่กลับบ้านเอง)",
+"kind": "การเงิน/บิล",
+"lead": -1,
+"repeat": "",
+"done": 0,
+"note": "ดูยอดสะสมในหน้าเงิน หมวด \"ดูแลแม่\""
+},
+{
+"id": "seed-task-016",
+"date": "",
+"time": "",
+"title": "รอยอดขายขี้ยาง และคำนวณส่วนแบ่งกับคนงานจากยอดขายยาง",
+"kind": "การเงิน/บิล",
+"lead": -1,
+"repeat": "",
+"done": 0,
+"note": ""
+}
+],
+"settings": {
+"budgetAmount": "12651.09",
+"budgetStart": "2026-12-03",
+"budgetEnd": "2026-12-31",
+"budgetLabel": "งบใช้จ่ายถึงสิ้นเดือน ธ.ค.",
+"workerPct": "45"
+}
+};
+
+// ============================================================
+//  ค่าคงที่ / ตัวช่วย
+// ============================================================
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const fmt = n => (Number(n)||0).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtN = n => (Number(n)||0).toLocaleString('th-TH',{maximumFractionDigits:2});
+const TH_M = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const TH_MS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const TH_D = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'];
+const ymd = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today = () => ymd(new Date());
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const addDays = (s,n) => { const d=new Date(s+'T12:00:00'); d.setDate(d.getDate()+n); return ymd(d); };
+function thDate(s) { if(!s) return 'ยังไม่กำหนดวัน'; const [y,m,d]=s.split('-'); const w=TH_D[new Date(s+'T12:00:00').getDay()]; return w+' '+(+d)+' '+TH_MS[m-1]+' '+(+y+543); }
+function thShort(s) { if(!s) return ''; const [y,m,d]=s.split('-'); return (+d)+' '+TH_MS[m-1]+' '+String(+y+543).slice(2); }
+
+const EXP_CATS = ['อาหาร/เครื่องดื่ม','ของใช้ในบ้าน','เครื่องแต่งกาย/ความงาม','เดินทาง/พัสดุ','บิล/สาธารณูปโภค','สุขภาพ/ยา','ทำบุญ/ช่วยเหลือ','ดูแลแม่','ซักรีด/บริการ','บัตรเครดิต/หนี้','อื่น ๆ'];
+const INC_CATS = ['เงินเดือน','ขายยางพารา','รายได้เสริม','อื่น ๆ'];
+const CAT_EMO = {'อาหาร/เครื่องดื่ม':'🍜','ของใช้ในบ้าน':'🏠','เครื่องแต่งกาย/ความงาม':'👗','เดินทาง/พัสดุ':'📦','บิล/สาธารณูปโภค':'🧾','สุขภาพ/ยา':'💊','ทำบุญ/ช่วยเหลือ':'🙏','ดูแลแม่':'👵','ซักรีด/บริการ':'🧺','บัตรเครดิต/หนี้':'💳','เงินเดือน':'💼','ขายยางพารา':'🌳','รายได้เสริม':'✨','อื่น ๆ':'📌'};
+const TASK_KINDS = ['นัดหมาย','งานต้องทำ','อบรม/ประชุม','ส่งบทความ','การเงิน/บิล','ครอบครัว','อื่น ๆ'];
+const TASK_EMO = {'นัดหมาย':'📅','งานต้องทำ':'📝','อบรม/ประชุม':'🎓','ส่งบทความ':'📄','การเงิน/บิล':'💳','ครอบครัว':'👪','อื่น ๆ':'📌'};
+const WORK_KINDS = ['วัฒนธรรม','อบรม/พัฒนาตนเอง','บริการวิชาการ','สอน','วิจัย','นิเทศ/ที่ปรึกษา','อื่น ๆ'];
+const LEADS = [['-1','ไม่เตือน'],['0','ตรงเวลา'],['30','ก่อน 30 นาที'],['60','ก่อน 1 ชั่วโมง'],['1440','ก่อน 1 วัน'],['2880','ก่อน 2 วัน']];
+
+// โครงตาราง = หัวคอลัมน์ในชีต (ต้องตรงกับ Code.gs)
+const SCHEMA = {
+  money:  ['id','date','type','category','note','amount','budget','updatedAt'],
+  work:   ['id','date','time','title','kind','round','status','note','updatedAt'],
+  diary:  ['id','date','text','updatedAt'],
+  rubber: ['id','date','status','kind','weight','receipt','price','drc','amount','saleDate','share','paid','note','updatedAt'],
+  tasks:  ['id','date','time','title','kind','lead','repeat','done','note','updatedAt']
+};
+const NUMS = {money:['amount','budget'], rubber:['weight','price','drc','amount','share','paid'], tasks:['lead','done']};
+const TABLES = Object.keys(SCHEMA);
+
+// ============================================================
+//  ที่เก็บข้อมูลในเครื่อง + คิวซิงก์
+// ============================================================
+const LS_DATA='sw2:data', LS_CFG='sw2:cfg', LS_FIRED='sw2:fired';
+function lsGet(k,def){ try{ const r=localStorage.getItem(k); return r?JSON.parse(r):def; }catch(e){ return def; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+let DB = lsGet(LS_DATA,null) || { t:Object.fromEntries(TABLES.map(k=>[k,[]])), settings:{}, queue:[] };
+TABLES.forEach(k => { DB.t[k] = DB.t[k] || []; });
+let cfg = lsGet(LS_CFG,{url:'',token:''});
+const save = () => lsSet(LS_DATA,DB);
+
+function setting(k,def=''){ return DB.settings[k] ?? def; }
+function setSetting(k,v){ DB.settings[k]=String(v); q({op:'setting',key:k,value:String(v)}); }
+function upsert(tb,rec){ rec.updatedAt=new Date().toISOString(); const a=DB.t[tb]; const i=a.findIndex(x=>x.id===rec.id); if(i<0)a.push(rec); else a[i]=rec; q({op:'upsert',sheet:tb,rows:[rec]}); }
+function remove(tb,id){ DB.t[tb]=DB.t[tb].filter(x=>x.id!==id); q({op:'delete',sheet:tb,id}); }
+function q(op){ DB.queue.push(op); save(); scheduleSync(); }
+
+let toastT=null;
+function toast(m){ const e=$('#toast'); e.textContent=m; e.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>e.classList.remove('show'),2200); }
+
+// ---------- ซิงก์กับ Google Sheet (Apps Script) ----------
+let syncState='local', syncMsg='', syncing=false, syncTimer=null;
+function setSync(s,m=''){ syncState=s; syncMsg=m; renderSyncChips(); }
+function scheduleSync(){ clearTimeout(syncTimer); syncTimer=setTimeout(sync,700); if(cfg.url) setSync('wait'); }
+async function post(body){
+  const r = await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,token:cfg.token})});
+  return r.json();
+}
+function coerce(tb,row){
+  const o={}; SCHEMA[tb].forEach(c=>{ let v=row[c]; if(v===undefined||v===null) v='';
+    if((NUMS[tb]||[]).includes(c)) v = (v===''||isNaN(Number(v))) ? '' : Number(v); else v=String(v);
+    o[c]=v; }); return o;
+}
+async function sync(){
+  if(!cfg.url){ setSync('local'); return; }
+  if(syncing) return; syncing=true; setSync('wait');
+  try{
+    while(DB.queue.length){ const r=await post(DB.queue[0]); if(!r.ok) throw new Error(r.error||'เซิร์ฟเวอร์ตอบกลับผิดพลาด'); DB.queue.shift(); save(); }
+    const r = await (await fetch(cfg.url+'?action=all&token='+encodeURIComponent(cfg.token))).json();
+    if(!r.ok) throw new Error(r.error||'อ่านข้อมูลไม่ได้');
+    if(!DB.queue.length){
+      TABLES.forEach(k => DB.t[k]=(r.data[k]||[]).map(x=>coerce(k,x)).filter(x=>x.id));
+      DB.settings=r.data.settings||{}; save(); render();
+    }
+    setSync('ok'); checkReminders();
+  }catch(e){ setSync(navigator.onLine?'err':'off', e.message); }
+  finally{ syncing=false; }
+}
+window.addEventListener('online',sync);
+function renderSyncChips(){
+  const map={local:['💾 เก็บในเครื่องนี้',''],ok:['● ซิงก์แล้ว','ok'],wait:['⏳ กำลังซิงก์','wait'],err:['⚠️ ซิงก์ไม่ได้','err'],off:['📴 ออฟไลน์ (จะซิงก์เมื่อออนไลน์)','wait']};
+  const [t,c]=map[syncState]; const n=DB.queue.length;
+  document.querySelectorAll('.sync-chip').forEach(e=>{ e.className='chip sync-chip '+c; e.textContent=t+(n&&syncState!=='ok'?` (${n})`:''); e.title=syncMsg; });
+}
+
+// ============================================================
+//  ตัวช่วยคำนวณ
+// ============================================================
+function budgetInfo(){
+  const amt=parseFloat(setting('budgetAmount',''))||0, st=setting('budgetStart',''), en=setting('budgetEnd','');
+  if(!amt||!st) return null;
+  const spent=DB.t.money.filter(m=>m.type==='expense'&&Number(m.budget)===1&&m.date>=st&&(!en||m.date<=en)).reduce((s,m)=>s+(+m.amount||0),0);
+  const rem=amt-spent; let days=0, perDay=0;
+  if(en){ days=Math.max(0,Math.round((new Date(en+'T12:00:00')-new Date(today()+'T12:00:00'))/864e5)+1); perDay=days?rem/days:0; }
+  return {amt,spent,rem,st,en,days,perDay,label:setting('budgetLabel','งบใช้จ่าย')};
+}
+function rubberAmount(r){ if(r.amount!==''&&r.amount!=null) return {v:+r.amount,est:false}; if(r.weight&&r.price&&r.drc) return {v:r.weight*r.drc/100*r.price,est:true}; return null; }
+const dueOf = t => new Date(t.date+'T'+(t.time||'08:00')+':00');
+const isOver = t => !Number(t.done) && t.date && (t.time ? dueOf(t)<new Date() : t.date<today());
+
+// ============================================================
+//  โครงหน้า / เมนู
+// ============================================================
+const NAV = [['home','🏠','ภาพรวม'],['money','💸','เงิน'],['tasks','📅','นัดหมาย'],['work','💼','ภาระงาน'],['rubber','🌳','ยางพารา'],['diary','📓','บันทึก'],['settings','⚙️','ตั้งค่า']];
+let view = location.hash.slice(1) || 'home';
+if(!NAV.some(n=>n[0]===view)) view='home';
+let mY=new Date().getFullYear(), mM=new Date().getMonth(); // เดือนที่ดูในหน้าเงิน/ยาง
+let workRound='', diaryQ='';
+
+function go(v){ view=v; history.replaceState(null,'','#'+v); render(); window.scrollTo(0,0); }
+function renderNav(){
+  const od=DB.t.tasks.filter(t=>isOver(t)).length + DB.t.tasks.filter(t=>!Number(t.done)&&t.date===today()&&!isOver(t)).length;
+  $('#nav').innerHTML = '<div class="brand">สมุดงาน<span>ของฉัน</span></div>' +
+    NAV.map(([k,ic,l])=>`<button class="${view===k?'on':''}" onclick="go('${k}')"><span class="ic">${ic}</span><span>${l}</span>${k==='tasks'&&od?`<span class="badge">${od}</span>`:''}</button>`).join('') +
+    '<div class="sync-side"><span class="chip sync-chip"></span></div>';
+  renderSyncChips();
+  try{ if(navigator.setAppBadge){ od?navigator.setAppBadge(od):navigator.clearAppBadge(); } }catch(e){}
+}
+function render(){
+  renderNav();
+  const v={home:vHome,money:vMoney,tasks:vTasks,work:vWork,rubber:vRubber,diary:vDiary,settings:vSettings}[view]||vHome;
+  $('#view').innerHTML = v();
+  renderSyncChips();
+  if(view==='settings') afterSettings();
+}
+const head = (title,extra='') => `<div class="top"><h1>${title}</h1><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${extra}<span class="sync-chip chip"></span></div></div>`;
+const fab = (k) => `<button class="fab" onclick="openForm('${k}')" aria-label="เพิ่ม">+</button>`;
+const monthNav = () => `<div class="month"><button class="nb" onclick="chMonth(-1)" aria-label="เดือนก่อน">‹</button><b>${TH_M[mM]} ${mY+543}</b><button class="nb" onclick="chMonth(1)" aria-label="เดือนถัดไป">›</button></div>`;
+function chMonth(d){ mM+=d; if(mM<0){mM=11;mY--;} if(mM>11){mM=0;mY++;} render(); }
+const inMonth = d => d && d.startsWith(mY+'-'+String(mM+1).padStart(2,'0'));
+
+// ============================================================
+//  หน้า: ภาพรวม
+// ============================================================
+function vHome(){
+  const b=budgetInfo(), t=today(), tasks=DB.t.tasks;
+  const open=tasks.filter(x=>!Number(x.done)), od=open.filter(isOver);
+  const tod=open.filter(x=>x.date===t&&!isOver(x));
+  const soon=open.filter(x=>x.date>t&&x.date<=addDays(t,7)).sort((a,b)=>dueOf(a)-dueOf(b));
+  const nodate=open.filter(x=>!x.date).length;
+  const rub7=DB.t.rubber.filter(r=>r.date>=addDays(t,-6)&&r.date<=t&&r.kind==='น้ำยางสด');
+  const kg7=rub7.reduce((s,r)=>s+(+r.weight||0),0);
+  const lastDiary=[...DB.t.diary].sort((a,b)=>a.date<b.date?1:-1)[0];
+  let h=head('สวัสดีค่ะ 👋');
+  if(!DB.t.money.length&&!tasks.length&&SEED) h+=`<div class="notice">เริ่มต้น: ไปที่ <b>⚙️ ตั้งค่า</b> เพื่อเชื่อม Google Sheet และกด “นำเข้าข้อมูลเดิม” (ข้อมูลจากไฟล์บันทึกรวม)</div>`;
+  if(od.length||tod.length) h+=`<div class="banner" onclick="go('tasks')">${od.length?`⚠️ เลยกำหนด ${od.length} งาน`:''}${od.length&&tod.length?' · ':''}${tod.length?`📍 วันนี้ ${tod.length} งาน`:''} — แตะเพื่อดู</div>`;
+  if(b){
+    h+=`<div class="hero ${b.rem<0?'neg':''}"><div class="l">${esc(b.label)} · คงเหลือ</div><div class="v">${b.rem<0?'−':''}฿${fmt(Math.abs(b.rem))}</div>
+      <div class="row"><span>งบ ฿${fmt(b.amt)}</span><span>ใช้ไป ฿${fmt(b.spent)}</span>${b.en?`<span>เหลือ ${b.days} วัน · เฉลี่ยวันละ ฿${fmt(Math.max(0,b.perDay))}</span>`:''}</div></div>`;
+  }
+  h+=`<div class="grid c2"><div class="card"><h2>📅 งานที่ต้องจัดการ <button class="btn sm" onclick="go('tasks')">ทั้งหมด</button></h2>`;
+  const show=[...od,...tod,...soon].slice(0,6);
+  h+= show.length ? show.map(taskRow).join('') : '<div class="empty">ไม่มีงานค้างใกล้ ๆ นี้ 🎉</div>';
+  if(nodate) h+=`<div class="help" style="margin-top:6px">มีงานที่ยังไม่กำหนดวันอีก ${nodate} งาน</div>`;
+  h+=`</div><div><div class="card"><h2>🌳 ยางพารา 7 วันล่าสุด <button class="btn sm" onclick="go('rubber')">ดู</button></h2>
+      <div class="stats" style="margin:0"><div class="stat"><div class="k">น้ำยางสด</div><div class="v">${fmtN(kg7)} กก.</div></div><div class="stat"><div class="k">วันที่ตัด</div><div class="v">${rub7.length} วัน</div></div></div></div>
+      <div class="card"><h2>📓 บันทึกล่าสุด <button class="btn sm" onclick="go('diary')">ดู</button></h2>${lastDiary?`<div class="rs">${thDate(lastDiary.date)}</div><div style="font-size:14px;line-height:1.55;margin-top:2px">${esc(lastDiary.text.slice(0,160))}${lastDiary.text.length>160?'…':''}</div>`:'<div class="empty">ยังไม่มีบันทึก</div>'}</div></div></div>`;
+  h+=`<div class="card"><h2>เพิ่มด่วน</h2><div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn" onclick="openForm('money',null,{type:'expense'})">💸 รายจ่าย</button><button class="btn" onclick="openForm('money',null,{type:'income'})">💰 รายรับ</button>
+    <button class="btn" onclick="openForm('tasks')">📅 นัดหมาย/งาน</button><button class="btn" onclick="openForm('rubber')">🌳 ยางวันนี้</button>
+    <button class="btn" onclick="openForm('diary')">📓 บันทึก</button><button class="btn" onclick="openForm('work')">💼 ภาระงาน</button></div></div>`;
+  return h;
+}
+
+// ============================================================
+//  หน้า: เงิน
+// ============================================================
+function vMoney(){
+  const list=DB.t.money.filter(m=>inMonth(m.date)).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
+  const inc=list.filter(m=>m.type==='income').reduce((s,m)=>s+(+m.amount||0),0);
+  const exp=list.filter(m=>m.type==='expense').reduce((s,m)=>s+(+m.amount||0),0);
+  const expB=list.filter(m=>m.type==='expense'&&Number(m.budget)===1).reduce((s,m)=>s+(+m.amount||0),0);
+  const b=budgetInfo();
+  let h=head('💸 รายรับ-รายจ่าย',monthNav());
+  if(b) h+=`<div class="hero ${b.rem<0?'neg':''}"><div class="l">${esc(b.label)} · คงเหลือ (นับตั้งแต่ ${thShort(b.st)})</div><div class="v">${b.rem<0?'−':''}฿${fmt(Math.abs(b.rem))}</div><div class="row"><span>งบ ฿${fmt(b.amt)}</span><span>ใช้ไป ฿${fmt(b.spent)}</span>${b.en?`<span>วันละไม่เกิน ฿${fmt(Math.max(0,b.perDay))} (อีก ${b.days} วัน)</span>`:''}</div></div>`;
+  h+=`<div class="stats"><div class="stat"><div class="k">รายรับเดือนนี้</div><div class="v inc">฿${fmt(inc)}</div></div><div class="stat"><div class="k">รายจ่ายทั้งหมด</div><div class="v exp">฿${fmt(exp)}</div></div><div class="stat"><div class="k">ในงบ</div><div class="v">฿${fmt(expB)}</div></div><div class="stat"><div class="k">นอกงบ</div><div class="v">฿${fmt(exp-expB)}</div></div></div>`;
+  // แยกตามหมวด
+  const by={}; list.filter(m=>m.type==='expense').forEach(m=>by[m.category]=(by[m.category]||0)+(+m.amount||0));
+  const ent=Object.entries(by).sort((a,b)=>b[1]-a[1]);
+  if(ent.length) h+=`<div class="card"><h2>รายจ่ายแยกตามหมวด</h2>${ent.map(([c,a])=>`<div><div style="display:flex;justify-content:space-between;font-size:13.5px"><span>${CAT_EMO[c]||'📌'} ${esc(c)}</span><b>฿${fmt(a)}</b></div><div class="bar"><div style="width:${exp?a/exp*100:0}%"></div></div></div>`).join('')}</div>`;
+  h+=`<div class="card"><h2>รายการ${list.length?` (${list.length})`:''}</h2>`;
+  if(!list.length) h+='<div class="empty">ยังไม่มีรายการในเดือนนี้</div>';
+  else{ const g={}; list.forEach(m=>(g[m.date]=g[m.date]||[]).push(m));
+    h+=Object.keys(g).sort().reverse().map(d=>{ const tot=g[d].reduce((s,m)=>s+(m.type==='income'?1:-1)*(+m.amount||0),0);
+      return `<div class="dayh"><span>${thDate(d)}</span><span class="${tot>=0?'inc':'exp'}">${tot>=0?'+':'−'}฿${fmt(Math.abs(tot))}</span></div>`+g[d].map(m=>`<div class="row-i" onclick="openForm('money','${m.id}')"><div class="em">${CAT_EMO[m.category]||'📌'}</div><div class="rm"><div class="rt">${esc(m.note||m.category)}</div><div class="rs">${esc(m.category)}${m.type==='expense'&&!Number(m.budget)?'<span class="tag w">นอกงบ</span>':''}</div></div><div class="ra ${m.type==='income'?'inc':'exp'}">${m.type==='income'?'+':'−'}฿${fmt(m.amount)}</div></div>`).join(''); }).join(''); }
+  h+='</div>'+fab('money');
+  return h;
+}
+
+// ============================================================
+//  หน้า: นัดหมาย / งาน
+// ============================================================
+function taskRow(t){
+  const od=isOver(t), done=Number(t.done);
+  const meta=[t.date?`<span class="${od?'od':''}">${od?'เลยกำหนด · ':''}${thShort(t.date)}${t.time?' · '+t.time+' น.':''}</span>`:'<span>ยังไม่กำหนดวัน</span>', TASK_EMO[t.kind]+' '+esc(t.kind), t.repeat?'🔁 '+({daily:'ทุกวัน',weekly:'ทุกสัปดาห์',monthly:'ทุกเดือน'}[t.repeat]):''].filter(Boolean).join(' · ');
+  return `<div class="row-i"><button class="chk ${done?'done':''}" onclick="event.stopPropagation();toggleTask('${t.id}')" aria-label="ทำเสร็จ">${done?'✓':''}</button>
+    <div class="rm" onclick="openForm('tasks','${t.id}')"><div class="rt" style="${done?'text-decoration:line-through;color:#9AA69E':''}">${esc(t.title)}</div><div class="rs">${meta}</div>${t.note?`<div class="rs">${esc(t.note.slice(0,90))}${t.note.length>90?'…':''}</div>`:''}</div></div>`;
+}
+function vTasks(){
+  const t=today(), open=DB.t.tasks.filter(x=>!Number(x.done)).sort((a,b)=>(a.date||'9')+(a.time||'')<(b.date||'9')+(b.time||'')?-1:1);
+  const done=DB.t.tasks.filter(x=>Number(x.done)).sort((a,b)=>(b.date||'')<(a.date||'')?-1:1).slice(0,10);
+  const G=[['⚠️ เลยกำหนด','od',open.filter(isOver)],['📍 วันนี้','',open.filter(x=>!isOver(x)&&x.date===t)],['📅 7 วันข้างหน้า','',open.filter(x=>x.date>t&&x.date<=addDays(t,7))],['🗂️ หลังจากนั้น','',open.filter(x=>x.date>addDays(t,7))],['📝 ยังไม่กำหนดวัน','',open.filter(x=>!x.date)],['✅ เสร็จแล้ว (ล่าสุด)','',done]];
+  let h=head('📅 นัดหมาย & งานที่ต้องทำ',`<button class="btn sm" onclick="exportICS()">📆 ส่งออกปฏิทิน</button>`);
+  h+=`<div class="card" id="notifCard"></div>`;
+  const body=G.filter(g=>g[2].length).map(g=>`<div class="grp ${g[1]==='od'?'od':''}">${g[0]} (${g[2].length})</div>`+g[2].map(taskRow).join('')).join('');
+  h+=`<div class="card">${body||'<div class="empty">ยังไม่มีรายการ</div>'}</div>`+fab('tasks');
+  setTimeout(renderNotifCard,0);
+  return h;
+}
+function renderNotifCard(){
+  const c=$('#notifCard'); if(!c) return; let s;
+  if(!('Notification' in window)) s='เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน (ยังเห็นแบนเนอร์/ป้ายตัวเลข และส่งออกปฏิทินได้)';
+  else if(Notification.permission==='granted') s='<b style="color:var(--g)">✓ เปิดการแจ้งเตือนในแอปแล้ว</b> — จะเด้งเมื่อเปิดแอปค้างไว้ และสรุปงานค้างทุกครั้งที่เปิดแอป';
+  else if(Notification.permission==='denied') s='<span style="color:var(--r)">การแจ้งเตือนถูกปิดอยู่ — เปิดได้ที่การตั้งค่าเว็บไซต์ของเบราว์เซอร์</span>';
+  else s='<button class="btn pri sm" onclick="askNotif()">🔔 เปิดการแจ้งเตือน</button> <span class="help">เตือนงานที่ตั้งเวลาไว้</span>';
+  c.innerHTML=`<div class="help">${s}<br>ต้องการเตือนแม้ปิดแอป / ทางอีเมล / LINE → ดูหัวข้อ “แจ้งเตือนทางอีเมล-LINE” ในหน้าตั้งค่า หรือกด “ส่งออกปฏิทิน”</div>`;
+}
+function nextDate(t){
+  const base=new Date(t.date+'T12:00:00'), day=base.getDate(), td=today(); let cur=new Date(base), g=0;
+  do{ if(t.repeat==='daily')cur.setDate(cur.getDate()+1); else if(t.repeat==='weekly')cur.setDate(cur.getDate()+7);
+      else{ cur.setDate(1); cur.setMonth(cur.getMonth()+1); cur.setDate(Math.min(day,new Date(cur.getFullYear(),cur.getMonth()+1,0).getDate())); } g++; }
+  while(ymd(cur)<td&&g<800); return ymd(cur);
+}
+function toggleTask(id){
+  const t=DB.t.tasks.find(x=>x.id===id); if(!t) return;
+  if(!Number(t.done)){ t.done=1; upsert('tasks',t); let m='✓ เสร็จแล้วค่ะ';
+    if(t.repeat&&t.date){ upsert('tasks',{...t,id:uid(),date:nextDate(t),done:0}); m+=' (สร้างรอบถัดไปให้แล้ว)'; }
+    toast(m); } else { t.done=0; upsert('tasks',t); }
+  render();
+}
+
+// ============================================================
+//  หน้า: ภาระงาน
+// ============================================================
+function vWork(){
+  const rounds=[...new Set(DB.t.work.map(w=>w.round).filter(Boolean))].sort().reverse();
+  if(!workRound||!rounds.includes(workRound)) workRound=rounds[0]||'';
+  const list=DB.t.work.filter(w=>w.round===workRound).sort((a,b)=>a.date<b.date?1:-1);
+  const byK={}; list.forEach(w=>byK[w.kind]=(byK[w.kind]||0)+1);
+  let h=head('💼 ภาระงาน & การพัฒนาตนเอง',rounds.length?`<select style="width:auto" onchange="workRound=this.value;render()">${rounds.map(r=>`<option ${r===workRound?'selected':''}>${esc(r)}</option>`).join('')}</select>`:'');
+  h+=`<div class="stats"><div class="stat"><div class="k">รอบประเมิน ${esc(workRound||'-')}</div><div class="v">${list.length} รายการ</div></div>${Object.entries(byK).map(([k,n])=>`<div class="stat"><div class="k">${esc(k)}</div><div class="v">${n}</div></div>`).join('')}</div>`;
+  h+=`<div class="card">${list.length?list.map(w=>`<div class="row-i" onclick="openForm('work','${w.id}')"><div class="em">💼</div><div class="rm"><div class="rt">${esc(w.title)}${w.status==='รอยืนยัน'?'<span class="tag w">รอยืนยัน</span>':''}</div><div class="rs">${thDate(w.date)}${w.time?' · '+w.time+' น.':''} · ${esc(w.kind)}${w.note?' · '+esc(w.note):''}</div></div></div>`).join(''):'<div class="empty">ยังไม่มีรายการในรอบนี้</div>'}</div>`+fab('work');
+  return h;
+}
+
+// ============================================================
+//  หน้า: ยางพารา
+// ============================================================
+function rubberCalc(r){
+  const a=rubberAmount(r); if(!a) return null;
+  const wp=(r.share!==''&&r.share!=null&&!isNaN(+r.share))?+r.share:(parseFloat(setting('workerPct','45'))||0);
+  const worker=a.v*wp/100; return {gross:a.v,est:a.est,wp,worker,owner:a.v-worker};
+}
+function vRubber(){
+  const list=DB.t.rubber.filter(r=>inMonth(r.date)).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
+  const rows=list.map(r=>({r,c:rubberCalc(r)}));
+  const lat=list.filter(r=>r.kind==='น้ำยางสด'&&r.status==='ตัดยาง');
+  const kg=lat.reduce((s,r)=>s+(+r.weight||0),0), days=new Set(lat.map(r=>r.date)).size;
+  const ok=rows.filter(x=>x.c);
+  const sum=f=>ok.reduce((s,x)=>s+f(x.c),0);
+  const actual=sum(c=>c.est?0:c.gross), est=sum(c=>c.est?c.gross:0), worker=sum(c=>c.worker), owner=sum(c=>c.owner);
+  const unpaid=ok.filter(x=>!Number(x.r.paid)).reduce((s,x)=>s+x.c.worker,0);
+  const pending=rows.filter(x=>x.r.status!=='หยุด'&&!x.c).length;
+  const wp=parseFloat(setting('workerPct','45'))||0;
+  let h=head('🌳 ยางพารา & รายการขาย',monthNav());
+  h+=`<div class="stats"><div class="stat"><div class="k">น้ำยางสดรวม</div><div class="v">${fmtN(kg)} กก.</div></div><div class="stat"><div class="k">วันที่ตัด</div><div class="v">${days} วัน${days?' · เฉลี่ย '+fmtN(kg/days)+' กก.':''}</div></div>
+    <div class="stat"><div class="k">ยอดขายรวม${est?' (รวมประมาณการ)':''}</div><div class="v">฿${fmt(actual+est)}</div></div>
+    <div class="stat"><div class="k">ส่วนเรา (เจ้าของ)</div><div class="v inc">฿${fmt(owner)}</div></div>
+    <div class="stat"><div class="k">ส่วนคนงาน (มาตรฐาน ${wp}%)</div><div class="v">฿${fmt(worker)}</div></div>
+    <div class="stat"><div class="k">ค้างจ่ายคนงาน</div><div class="v ${unpaid>0?'exp':''}">฿${fmt(unpaid)}</div></div></div>`;
+  if(est) h+=`<div class="help" style="margin:-4px 2px 10px">ยอดจริง ฿${fmt(actual)} · ประมาณการ ฿${fmt(est)} (คำนวณจาก น้ำหนัก × DRC × ราคา — ใส่ยอดจริงเมื่อได้รับเงินแล้ว)</div>`;
+  if(pending) h+=`<div class="notice">${pending} รายการยังคำนวณเงินไม่ได้ — ใส่ <b>ราคา</b> และ <b>% DRC</b> (ระบบประมาณให้) หรือกรอก <b>ยอดขายจริง</b> เอง</div>`;
+  h+=`<div class="card"><h2>รายการ <button class="btn sm" onclick="markPaid()">✓ จ่ายคนงานแล้วทั้งเดือน</button></h2>`;
+  if(!list.length) h+='<div class="empty">ยังไม่มีรายการในเดือนนี้</div>';
+  else{
+    const paidTag=x=>!x.c?'':(Number(x.r.paid)?'<span class="tag">จ่ายคนงานแล้ว</span>':'<span class="tag w">ค้างจ่ายคนงาน</span>');
+    h+=`<div class="rcards">`+rows.map(x=>{const r=x.r,c=x.c; return `<div class="row-i" onclick="openForm('rubber','${r.id}')" style="align-items:flex-start"><div class="em">${r.status==='หยุด'?'😴':r.status==='ตัดยาง'?'🌳':'📦'}</div><div class="rm"><div class="rt">${thDate(r.date)} · ${esc(r.status)}${r.kind&&r.status!=='หยุด'&&r.kind!==r.status?` (${esc(r.kind)})`:''}</div>
+      <div class="rs">${[r.weight?fmtN(r.weight)+' กก.':'',r.receipt?'ใบรับ '+esc(r.receipt):'',r.price?'฿'+r.price+'/กก.แห้ง':'',r.drc?'DRC '+r.drc+'%':'',r.saleDate?'ขาย '+thShort(r.saleDate):''].filter(Boolean).join(' · ')}</div>
+      ${c?`<div class="rs">คนงาน ฿${fmt(c.worker)} (${c.wp}%) · เรา ฿${fmt(c.owner)} ${paidTag(x)}</div>`:''}${r.note?`<div class="rs">${esc(r.note)}</div>`:''}</div>
+      <div class="ra">${c?(c.est?'≈ ':'')+'฿'+fmt(c.gross):''}</div></div>`;}).join('')+`</div>`;
+    h+=`<table class="rtable"><thead><tr><th>วันที่</th><th class="l">สถานะ / ชนิด</th><th>น้ำหนัก (กก.)</th><th>ราคา</th><th>DRC %</th><th>ยอดขาย</th><th>คนงาน</th><th>เจ้าของ</th><th>วันที่ขาย</th><th>ใบรับ</th><th>จ่ายคนงาน</th></tr></thead><tbody>`+
+      rows.map(x=>{const r=x.r,c=x.c; return `<tr class="rr" onclick="openForm('rubber','${r.id}')"><td>${thShort(r.date)}</td><td class="l">${esc(r.status)}${r.kind&&r.status!=='หยุด'&&r.kind!==r.status?' · '+esc(r.kind):''}${r.note?`<div class="rs" style="white-space:normal">${esc(r.note)}</div>`:''}</td><td>${r.weight?fmtN(r.weight):''}</td><td>${r.price||''}</td><td>${r.drc||''}</td>
+        <td><b>${c?(c.est?'≈ ':'')+fmt(c.gross):''}</b></td><td>${c?fmt(c.worker)+` <span class="rs">(${c.wp}%)</span>`:''}</td><td class="inc">${c?fmt(c.owner):''}</td><td>${thShort(r.saleDate)}</td><td>${esc(r.receipt||'')}</td><td>${c?(Number(r.paid)?'✓':'<span class="od">ค้าง</span>'):''}</td></tr>`;}).join('')+`</tbody></table>`;
+  }
+  return h+'</div>'+fab('rubber');
+}
+function markPaid(){
+  const ids=DB.t.rubber.filter(r=>inMonth(r.date)&&rubberCalc(r)&&!Number(r.paid)).map(r=>r.id);
+  if(!ids.length){ toast('ไม่มีรายการค้างจ่ายค่ะ'); return; }
+  if(!confirm('ทำเครื่องหมาย "จ่ายส่วนแบ่งคนงานแล้ว" '+ids.length+' รายการของเดือนนี้ ใช่ไหมคะ?')) return;
+  ids.forEach(id=>{ const r=DB.t.rubber.find(x=>x.id===id); r.paid=1; upsert('rubber',r); }); render(); toast('✓ อัปเดตแล้วค่ะ');
+}
+
+// ============================================================
+//  หน้า: บันทึกรายวัน
+// ============================================================
+function vDiary(){
+  let list=[...DB.t.diary].sort((a,b)=>a.date<b.date?1:-1);
+  if(diaryQ) list=list.filter(d=>(d.text+d.date).includes(diaryQ));
+  return head('📓 บันทึกรายวัน')+`<input class="search" id="dq" placeholder="ค้นหาในบันทึก" value="${esc(diaryQ)}" oninput="diaryQ=this.value;diaryList()">`+`<div id="dlist">${diaryHtml(list)}</div>`+fab('diary');
+}
+function diaryHtml(list){ return `<div class="card">${list.length?list.map(d=>`<div class="row-i" onclick="openForm('diary','${d.id}')" style="align-items:flex-start"><div class="rm"><div class="rs" style="font-weight:600;color:#5C6B62">${thDate(d.date)}</div><div style="font-size:14.5px;line-height:1.6;margin-top:2px;white-space:pre-wrap">${esc(d.text)}</div></div></div>`).join(''):'<div class="empty">ไม่พบบันทึก</div>'}</div>`; }
+function diaryList(){ let l=[...DB.t.diary].sort((a,b)=>a.date<b.date?1:-1); if(diaryQ) l=l.filter(d=>(d.text+d.date).includes(diaryQ)); $('#dlist').innerHTML=diaryHtml(l); }
+
+// ============================================================
+//  ฟอร์มเพิ่ม/แก้ไข (ใช้ร่วมกันทุกเมนู)
+// ============================================================
+const FORMS = {
+  money:{title:'รายการเงิน',fields:[
+    {k:'type',l:'ประเภท',t:'select',o:[['expense','รายจ่าย'],['income','รายรับ']],re:1},
+    {k:'date',l:'วันที่',t:'date'},{k:'amount',l:'จำนวนเงิน (บาท)',t:'number',req:1},
+    {k:'category',l:'หมวดหมู่',t:'select',o:v=>(v.type==='income'?INC_CATS:EXP_CATS).map(c=>[c,(CAT_EMO[c]||'')+' '+c])},
+    {k:'note',l:'รายละเอียด',t:'text'},
+    {k:'budget',l:'นับรวมในงบใช้จ่าย',t:'check',show:v=>v.type==='expense'}],
+    def:()=>({type:'expense',date:today(),category:EXP_CATS[0],budget:1})},
+  tasks:{title:'นัดหมาย / งาน',fields:[
+    {k:'title',l:'เรื่อง',t:'text',req:1},{k:'kind',l:'ประเภท',t:'select',o:TASK_KINDS.map(x=>[x,TASK_EMO[x]+' '+x])},
+    {k:'date',l:'วันที่ (เว้นว่างได้ ถ้ายังไม่กำหนด)',t:'date'},{k:'time',l:'เวลา (ไม่ใส่ก็ได้)',t:'time'},
+    {k:'lead',l:'แจ้งเตือน',t:'select',o:LEADS},{k:'repeat',l:'ทำซ้ำ',t:'select',o:[['','ไม่ซ้ำ'],['daily','ทุกวัน'],['weekly','ทุกสัปดาห์'],['monthly','ทุกเดือน']]},
+    {k:'note',l:'หมายเหตุ',t:'area'},{k:'done',l:'เสร็จแล้ว',t:'check'}],
+    def:()=>({kind:'นัดหมาย',date:today(),lead:'60',repeat:'',done:0})},
+  work:{title:'ภาระงาน / พัฒนาตนเอง',fields:[
+    {k:'title',l:'กิจกรรม',t:'text',req:1},{k:'date',l:'วันที่',t:'date'},{k:'time',l:'เวลา',t:'time'},
+    {k:'kind',l:'ประเภทภาระงาน',t:'select',o:WORK_KINDS},{k:'round',l:'รอบประเมิน (เช่น 1/2570)',t:'text'},
+    {k:'status',l:'สถานะ',t:'select',o:['ยืนยันแล้ว','รอยืนยัน']},{k:'note',l:'หมายเหตุ',t:'area'}],
+    def:()=>({date:today(),kind:WORK_KINDS[0],round:workRound||'1/2570',status:'ยืนยันแล้ว'})},
+  rubber:{title:'ยางพารา / การขาย',fields:[
+    {k:'date',l:'วันที่ตัด / รับยาง',t:'date'},{k:'status',l:'สถานะ',t:'select',o:['ตัดยาง','หยุด','ขายเศษยาง','ขี้ยาง'],re:1},
+    {k:'kind',l:'ชนิด',t:'select',o:['น้ำยางสด','ขี้ยาง','เศษยาง'],show:v=>v.status!=='หยุด'},
+    {k:'weight',l:'น้ำหนัก (กก.)',t:'number',step:'0.01',show:v=>v.status!=='หยุด'},
+    {k:'receipt',l:'เลขที่ใบรับ',t:'text',show:v=>v.status!=='หยุด'},
+    {k:'price',l:'ราคา (บาท/กก.แห้ง)',t:'number',step:'0.01',show:v=>v.status!=='หยุด'},
+    {k:'drc',l:'% น้ำยางแห้ง (DRC)',t:'number',step:'0.1',show:v=>v.status!=='หยุด'},
+    {k:'amount',l:'ยอดขายจริง (บาท) — ว่างไว้ = ระบบประมาณจาก น้ำหนัก×DRC×ราคา',t:'number',step:'0.01',show:v=>v.status!=='หยุด'},
+    {k:'saleDate',l:'วันที่ขาย / รับเงิน',t:'date',show:v=>v.status!=='หยุด'},
+    {k:'share',l:'% ส่วนแบ่งคนงาน (ว่าง = ใช้ค่ามาตรฐานในตั้งค่า)',t:'number',step:'0.1',show:v=>v.status!=='หยุด'},
+    {k:'paid',l:'จ่ายส่วนแบ่งคนงานแล้ว',t:'check',show:v=>v.status!=='หยุด'},
+    {k:'note',l:'หมายเหตุ',t:'area'}],
+    def:()=>({date:today(),status:'ตัดยาง',kind:'น้ำยางสด',paid:0})},
+  diary:{title:'บันทึกรายวัน',fields:[{k:'date',l:'วันที่',t:'date'},{k:'text',l:'บันทึก',t:'area',req:1,rows:7}],def:()=>({date:today()})}
+};
+let formCtx=null;
+function openForm(tb,id=null,pre={}){
+  const F=FORMS[tb]; const rec=id?{...DB.t[tb].find(x=>x.id===id)}:{...F.def(),...pre};
+  formCtx={tb,id,vals:rec}; drawForm();
+}
+function drawForm(){
+  const {tb,id,vals}=formCtx, F=FORMS[tb];
+  const fld=f=>{ if(f.show&&!f.show(vals)) return ''; const v=vals[f.k]??''; const o=typeof f.o==='function'?f.o(vals):f.o;
+    let inp;
+    if(f.t==='select') inp=`<select data-k="${f.k}" ${f.re?'onchange="reForm()"':''}>${o.map(x=>{const [val,lab]=Array.isArray(x)?x:[x,x];return `<option value="${esc(val)}" ${String(v)===String(val)?'selected':''}>${esc(lab)}</option>`}).join('')}</select>`;
+    else if(f.t==='area') inp=`<textarea data-k="${f.k}" rows="${f.rows||3}">${esc(v)}</textarea>`;
+    else if(f.t==='check') return `<div class="f"><label class="cb"><input type="checkbox" data-k="${f.k}" ${Number(v)?'checked':''} style="width:20px"> ${f.l}</label></div>`;
+    else inp=`<input data-k="${f.k}" type="${f.t}" ${f.t==='number'?`inputmode="decimal" step="${f.step||'0.01'}"`:''} value="${esc(v)}">`;
+    return `<div class="f"><label>${f.l}${f.req?' *':''}</label>${inp}</div>`; };
+  $('#modal').innerHTML=`<div class="sheet-bg" onclick="if(event.target===this)closeForm()"><div class="sheet"><h3>${id?'แก้ไข':'เพิ่ม'} · ${F.title}</h3>${F.fields.map(fld).join('')}
+    <div style="display:flex;gap:8px;margin-top:6px"><button class="btn g" style="flex:1" onclick="saveForm()">บันทึก</button><button class="btn" onclick="closeForm()">ยกเลิก</button>${id?`<button class="btn danger" onclick="delForm()">ลบ</button>`:''}</div></div></div>`;
+}
+function readForm(){ document.querySelectorAll('#modal [data-k]').forEach(e=>{ formCtx.vals[e.dataset.k]= e.type==='checkbox'?(e.checked?1:0):e.value; }); }
+function reForm(){ readForm(); const v=formCtx.vals; if(formCtx.tb==='money'){ const cs=v.type==='income'?INC_CATS:EXP_CATS; if(!cs.includes(v.category)) v.category=cs[0]; if(v.type==='income') v.budget=0; else if(v.budget===0&&!formCtx.id) v.budget=1; } drawForm(); }
+function closeForm(){ $('#modal').innerHTML=''; formCtx=null; }
+function saveForm(){
+  readForm(); const {tb,id,vals}=formCtx, F=FORMS[tb];
+  for(const f of F.fields){ if(f.req&&(vals[f.k]===''||vals[f.k]==null||(f.t==='number'&&!(+vals[f.k]>0)))){ toast('กรุณากรอก: '+f.l); return; } }
+  const rec={id:id||uid()}; SCHEMA[tb].forEach(c=>{ if(c==='id'||c==='updatedAt') return; let v=vals[c]; if(v===undefined||v===null) v='';
+    if((NUMS[tb]||[]).includes(c)) v=(v===''||isNaN(+v))?'':+v; rec[c]=v; });
+  if(tb==='money'&&rec.type==='income') rec.budget=0;
+  if(tb==='money'&&!id){ const d=DB.t.money.find(m=>m.date===rec.date&&m.type===rec.type&&m.category===rec.category&&+m.amount===+rec.amount&&m.note===rec.note);
+    if(d&&!confirm('⚠️ มีรายการเหมือนกันนี้แล้วในวันเดียวกัน บันทึกซ้ำอีกใช่ไหมคะ?')) return; }
+  if(tb==='tasks'&&!rec.date){ rec.time=''; rec.lead=-1; }
+  upsert(tb,rec); closeForm(); render(); checkReminders(); toast('✓ บันทึกแล้วค่ะ');
+}
+function delForm(){ if(!confirm('ลบรายการนี้ใช่ไหมคะ?')) return; remove(formCtx.tb,formCtx.id); closeForm(); render(); toast('🗑️ ลบแล้วค่ะ'); }
+
+// ============================================================
+//  แจ้งเตือน (ขณะเปิดแอป) + ส่งออกปฏิทิน
+// ============================================================
+function askNotif(){ if(!('Notification' in window)) return; Notification.requestPermission().then(()=>{ renderNotifCard(); if(Notification.permission==='granted') pushNote('🔔 เปิดการแจ้งเตือนแล้ว','งานที่ใกล้ถึงกำหนดจะเตือนที่นี่ค่ะ','welcome'); }); }
+async function pushNote(title,body,tag){
+  toast(title);
+  try{ if(!('Notification' in window)||Notification.permission!=='granted') return;
+    const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration(); const o={body,icon:'./icon-192.png',badge:'./icon-192.png',tag,lang:'th'};
+    if(reg&&reg.showNotification) await reg.showNotification(title,o); else new Notification(title,o); }catch(e){}
+}
+function checkReminders(){
+  const fired=lsGet(LS_FIRED,{}), now=Date.now(); let ch=false;
+  DB.t.tasks.forEach(t=>{ if(Number(t.done)||!t.date||t.lead===''||+t.lead<0) return;
+    const due=dueOf(t).getTime(), pts=[]; if(+t.lead>0) pts.push(due-t.lead*6e4); pts.push(due);
+    pts.forEach((p,i)=>{ const key=t.id+':'+t.date+':'+(t.time||'')+':'+i; if(fired[key]||now<p) return; fired[key]=1; ch=true;
+      if(now-p>24*36e5) return;
+      pushNote((TASK_EMO[t.kind]||'📌')+' '+t.title,(i===pts.length-1?'ถึงกำหนดแล้ว · ':'ใกล้ถึงกำหนด · ')+thShort(t.date)+(t.time?' '+t.time+' น.':''),'task-'+key); }); });
+  if(ch) lsSet(LS_FIRED,fired); renderNav();
+}
+setInterval(checkReminders,30000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ checkReminders(); if(cfg.url) sync(); } });
+
+const icsEsc=s=>String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+function icsFold(l){ const e=new TextEncoder(); if(e.encode(l).length<=74) return l; let o='',c='',b=0; for(const ch of l){ const n=e.encode(ch).length; if(b+n>74){ o+=c+'\r\n '; c=ch; b=n+1; } else { c+=ch; b+=n; } } return o+c; }
+const icsUtc=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+const trig=m=>(m<0?'-':'')+'PT'+Math.abs(m)+'M';
+function exportICS(){
+  const open=DB.t.tasks.filter(t=>!Number(t.done)&&t.date); if(!open.length){ toast('ยังไม่มีงานที่มีวันที่ให้ส่งออกค่ะ'); return; }
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//sw2//TH','CALSCALE:GREGORIAN','X-WR-CALNAME:สมุดงานของฉัน'], st=icsUtc(new Date());
+  open.forEach(t=>{ L.push('BEGIN:VEVENT','UID:'+t.id+'@sw2','DTSTAMP:'+st); let base;
+    if(t.time){ const s=dueOf(t); L.push('DTSTART:'+icsUtc(s),'DTEND:'+icsUtc(new Date(s.getTime()+30*6e4))); base=0; }
+    else { L.push('DTSTART;VALUE=DATE:'+t.date.replace(/-/g,''),'DTEND;VALUE=DATE:'+addDays(t.date,1).replace(/-/g,'')); base=480; }
+    L.push('SUMMARY:'+icsEsc((TASK_EMO[t.kind]||'')+' '+t.title)); if(t.note) L.push('DESCRIPTION:'+icsEsc(t.note));
+    if(t.repeat) L.push('RRULE:FREQ='+{daily:'DAILY',weekly:'WEEKLY',monthly:'MONTHLY'}[t.repeat]);
+    if(t.lead!==''&&+t.lead>=0){ (+t.lead>0?[base-t.lead,base]:[base]).forEach(m=>L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc(t.title),'TRIGGER:'+trig(m),'END:VALARM')); }
+    L.push('END:VEVENT'); });
+  L.push('END:VCALENDAR');
+  dl(new Blob([L.map(icsFold).join('\r\n')+'\r\n'],{type:'text/calendar;charset=utf-8'}),'สมุดงานของฉัน.ics'); toast('📆 ส่งออก '+open.length+' งานแล้วค่ะ');
+}
+function dl(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); }
+
+// ============================================================
+//  หน้า: ตั้งค่า
+// ============================================================
+function vSettings(){
+  return head('⚙️ ตั้งค่า')+`
+  <div class="card"><h2>🔗 เชื่อม Google Sheet</h2>
+    <div class="help" style="margin-bottom:10px">วางลิงก์ Web app จาก Apps Script (ขึ้นต้น https://script.google.com/…/exec) และรหัสผ่านที่ตั้งไว้ใน Code.gs — ดูขั้นตอนใน README</div>
+    <div class="f"><label>URL ของ Web app</label><input id="cUrl" value="${esc(cfg.url)}" placeholder="https://script.google.com/macros/s/.../exec"></div>
+    <div class="f"><label>รหัสผ่าน (TOKEN)</label><input id="cTok" type="password" value="${esc(cfg.token)}"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" onclick="saveCfg()">บันทึกและทดสอบ</button><button class="btn" onclick="sync()">ซิงก์ตอนนี้</button></div>
+    <div class="help" id="cMsg" style="margin-top:8px"></div></div>
+
+  <div class="card"><h2>📥 ข้อมูลเดิมจากไฟล์ “บันทึกรวม”</h2>
+    <div class="help" style="margin-bottom:10px">นำเข้ารายจ่าย 23 พ.ย.–13 ธ.ค., ภาระงาน, บันทึกรายวัน, ยางพารา และนัดหมาย/งาน (นำเข้าซ้ำได้ ไม่ซ้ำซ้อน เพราะแต่ละรายการมีรหัสคงที่ — แต่ถ้าแก้รายการเดิมไว้แล้ว การนำเข้าซ้ำจะเขียนทับ)</div>
+    <button class="btn g" onclick="importSeed()">นำเข้าข้อมูลเดิม</button></div>
+
+  <div class="card"><h2>💰 งบใช้จ่าย</h2>
+    <div class="frow"><div class="f"><label>ชื่องบ</label><input id="bLab" value="${esc(setting('budgetLabel',''))}"></div><div class="f"><label>จำนวนงบ (บาท)</label><input id="bAmt" type="number" step="0.01" value="${esc(setting('budgetAmount',''))}"></div></div>
+    <div class="frow"><div class="f"><label>นับตั้งแต่วันที่</label><input id="bSt" type="date" value="${esc(setting('budgetStart',''))}"></div><div class="f"><label>ถึงวันที่</label><input id="bEn" type="date" value="${esc(setting('budgetEnd',''))}"></div></div>
+    <button class="btn pri" onclick="saveBudget()">บันทึกงบ</button>
+    <div class="help" style="margin-top:8px">งบคงเหลือ = งบ − รายจ่ายที่ติ๊ก “นับรวมในงบ” ในช่วงวันที่ที่กำหนด (ค่ายาออมสิน ค่าดูแลแม่ และการจ่ายบัตรเครดิตตั้งเป็น “นอกงบ” ไว้แล้ว)</div></div>
+
+  <div class="card"><h2>🌳 ส่วนแบ่งคนงานตัดยาง</h2>
+    <div class="f"><label>สัดส่วนของคนงาน (%) — ที่เหลือเป็นของเจ้าของ</label><input id="wPct" type="number" step="0.1" value="${esc(setting('workerPct','45'))}"></div>
+    <button class="btn pri" onclick="setSetting('workerPct',$('#wPct').value);toast('✓ บันทึกแล้วค่ะ');render()">บันทึก</button>
+    <div class="help" style="margin-top:8px">ใช้เป็นค่ามาตรฐานของทุกรายการ (ตอนนี้ ${esc(setting('workerPct','45'))} : ${100-(parseFloat(setting('workerPct','45'))||0)} = คนงาน : เจ้าของ) — รายการไหนต่างไป ใส่ % เฉพาะรายการในฟอร์มได้</div></div>
+
+  <div class="card"><h2>✉️ แจ้งเตือนทางอีเมล-LINE (ทำงานแม้ปิดแอป)</h2>
+    <div class="help">Code.gs มีฟังก์ชัน <b>sendDailyDigest</b> ส่งสรุปงานเลยกำหนด/วันนี้/พรุ่งนี้เข้าอีเมลทุกเช้า 07:00 (รันฟังก์ชัน <b>installTrigger</b> หนึ่งครั้ง) และส่ง LINE ได้ถ้าใส่ LINE_TOKEN / LINE_TO ใน Script Properties — รายละเอียดใน README</div></div>
+
+  <div class="card"><h2>💾 สำรอง / กู้คืน</h2><div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn" onclick="backup()">สำรองเป็นไฟล์ JSON</button><button class="btn" onclick="$('#rf').click()">กู้คืนจากไฟล์</button><button class="btn" onclick="exportCSV()">ดาวน์โหลด CSV (รายการเงิน)</button></div>
+    <input id="rf" type="file" accept=".json,application/json" style="display:none" onchange="restore(event)"></div>
+  <div class="card"><h2>🔔 การแจ้งเตือนในแอป</h2><div id="notifCard"></div></div>`;
+}
+function afterSettings(){ renderNotifCard(); }
+async function saveCfg(){
+  cfg={url:$('#cUrl').value.trim(),token:$('#cTok').value.trim()}; lsSet(LS_CFG,cfg);
+  const m=$('#cMsg'); if(!cfg.url){ m.textContent='ล้างการเชื่อมต่อแล้ว — ใช้เฉพาะในเครื่องนี้'; setSync('local'); return; }
+  m.textContent='กำลังทดสอบ…';
+  try{ const r=await (await fetch(cfg.url+'?action=ping&token='+encodeURIComponent(cfg.token))).json();
+    if(!r.ok) throw new Error(r.error||'ไม่สำเร็จ'); m.innerHTML='<b style="color:var(--g)">✓ เชื่อมต่อสำเร็จ</b> กำลังซิงก์…'; await sync(); const m2=$('#cMsg'); if(m2) m2.innerHTML=syncState==='ok'?'<b style="color:var(--g)">✓ เชื่อมต่อและซิงก์เรียบร้อย</b>':'<span style="color:var(--r)">ซิงก์ไม่สำเร็จ: '+esc(syncMsg)+'</span>'; }
+  catch(e){ const m3=$('#cMsg')||m; m3.innerHTML='<span style="color:var(--r)">เชื่อมต่อไม่ได้: '+esc(e.message)+' — ตรวจ URL, รหัสผ่าน และว่าตั้งค่า “ใครก็ได้” (Anyone) ตอน Deploy</span>'; }
+}
+function saveBudget(){ ['Lab:budgetLabel','Amt:budgetAmount','St:budgetStart','En:budgetEnd'].forEach(p=>{ const [i,k]=p.split(':'); setSetting(k,$('#b'+i).value); }); toast('✓ บันทึกงบแล้วค่ะ'); render(); }
+function importSeed(){
+  if(!SEED){ toast('ไม่พบข้อมูลนำเข้า'); return; }
+  const n=TABLES.reduce((s,k)=>s+SEED[k].length,0);
+  if(!confirm('นำเข้าข้อมูลเดิม '+n+' รายการ ใช่ไหมคะ?')) return;
+  TABLES.forEach(k=>{ const rows=SEED[k].map(r=>coerce(k,{...r,updatedAt:new Date().toISOString()}));
+    rows.forEach(r=>{ const i=DB.t[k].findIndex(x=>x.id===r.id); if(i<0)DB.t[k].push(r); else DB.t[k][i]=r; });
+    DB.queue.push({op:'upsert',sheet:k,rows}); });
+  Object.entries(SEED.settings).forEach(([k,v])=>{ DB.settings[k]=v; DB.queue.push({op:'setting',key:k,value:v}); });
+  save(); render(); scheduleSync(); toast('✓ นำเข้า '+n+' รายการแล้วค่ะ');
+}
+function backup(){ dl(new Blob([JSON.stringify({v:2,t:DB.t,settings:DB.settings},null,1)],{type:'application/json'}),'สมุดงาน-สำรอง-'+today()+'.json'); }
+function restore(ev){ const f=ev.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d.t) throw 0;
+  if(!confirm('กู้คืนข้อมูลจากไฟล์นี้ แทนที่ข้อมูลในเครื่อง และส่งขึ้นชีตด้วย ใช่ไหมคะ?')) return;
+  TABLES.forEach(k=>{ DB.t[k]=(d.t[k]||[]).map(x=>coerce(k,x)); if(DB.t[k].length) DB.queue.push({op:'upsert',sheet:k,rows:DB.t[k]}); });
+  DB.settings=d.settings||{}; Object.entries(DB.settings).forEach(([k,v])=>DB.queue.push({op:'setting',key:k,value:v})); save(); render(); scheduleSync(); toast('✓ กู้คืนแล้วค่ะ'); }catch(e){ alert('ไฟล์ไม่ถูกต้องค่ะ'); } }; r.readAsText(f); ev.target.value=''; }
+function exportCSV(){ const rows=[...DB.t.money].sort((a,b)=>a.date<b.date?-1:1).map(m=>[m.date,m.type==='income'?'รายรับ':'รายจ่าย',m.category,'"'+String(m.note||'').replace(/"/g,'""')+'"',m.amount,Number(m.budget)?'ในงบ':'นอกงบ'].join(','));
+  dl(new Blob(['\uFEFF'+'วันที่,ประเภท,หมวดหมู่,รายละเอียด,จำนวนเงิน,งบ\n'+rows.join('\n')],{type:'text/csv;charset=utf-8'}),'รายการเงิน.csv'); }
+
+// ============================================================
+render(); checkReminders(); if(cfg.url) sync(); else setSync('local');
+</script>
+</body>
+</html>
