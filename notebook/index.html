@@ -99,6 +99,11 @@
   .search { margin-bottom:10px; }
   .help { font-size:13px; color:var(--mut); line-height:1.6; }
   .sp { height:8px; }
+  .thumbs { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+  .th { position:relative; width:84px; text-decoration:none; color:inherit; font-size:11px; word-break:break-all; }
+  .th .im { width:84px; height:84px; border-radius:10px; background:#EEF3EF; display:flex; align-items:center; justify-content:center; font-size:26px; overflow:hidden; }
+  .th img { width:84px; height:84px; object-fit:cover; display:block; }
+  .th .x { position:absolute; top:-7px; right:-7px; width:24px; height:24px; border-radius:50%; border:none; background:var(--r); color:#fff; font-size:13px; line-height:1; padding:0; }
   .rtable { display:none; width:100%; border-collapse:collapse; font-size:14px; }
   .rtable th { text-align:right; font-size:12px; color:var(--mut); font-weight:600; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
   .rtable td { text-align:right; padding:9px 8px; border-bottom:1px dashed var(--line); white-space:nowrap; }
@@ -1196,11 +1201,11 @@ const LEADS = [['-1','ไม่เตือน'],['0','ตรงเวลา'],[
 
 // โครงตาราง = หัวคอลัมน์ในชีต (ต้องตรงกับ Code.gs)
 const SCHEMA = {
-  money:  ['id','date','type','category','note','amount','budget','updatedAt'],
-  work:   ['id','date','time','title','kind','round','status','note','updatedAt'],
-  diary:  ['id','date','text','updatedAt'],
-  rubber: ['id','date','status','kind','weight','receipt','price','drc','amount','saleDate','share','paid','note','updatedAt'],
-  tasks:  ['id','date','time','title','kind','lead','repeat','done','note','updatedAt']
+  money:  ['id','date','type','category','note','amount','budget','files','updatedAt'],
+  work:   ['id','date','time','title','kind','round','status','note','files','updatedAt'],
+  diary:  ['id','date','text','files','updatedAt'],
+  rubber: ['id','date','status','kind','weight','receipt','price','drc','amount','saleDate','share','paid','note','files','updatedAt'],
+  tasks:  ['id','date','time','title','kind','lead','repeat','done','note','files','updatedAt']
 };
 const NUMS = {money:['amount','budget'], rubber:['weight','price','drc','amount','share','paid'], tasks:['lead','done']};
 const TABLES = Object.keys(SCHEMA);
@@ -1359,7 +1364,7 @@ function vMoney(){
   if(!list.length) h+='<div class="empty">ยังไม่มีรายการในเดือนนี้</div>';
   else{ const g={}; list.forEach(m=>(g[m.date]=g[m.date]||[]).push(m));
     h+=Object.keys(g).sort().reverse().map(d=>{ const tot=g[d].reduce((s,m)=>s+(m.type==='income'?1:-1)*(+m.amount||0),0);
-      return `<div class="dayh"><span>${thDate(d)}</span><span class="${tot>=0?'inc':'exp'}">${tot>=0?'+':'−'}฿${fmt(Math.abs(tot))}</span></div>`+g[d].map(m=>`<div class="row-i" onclick="openForm('money','${m.id}')"><div class="em">${CAT_EMO[m.category]||'📌'}</div><div class="rm"><div class="rt">${esc(m.note||m.category)}</div><div class="rs">${esc(m.category)}${m.type==='expense'&&!Number(m.budget)?'<span class="tag w">นอกงบ</span>':''}</div></div><div class="ra ${m.type==='income'?'inc':'exp'}">${m.type==='income'?'+':'−'}฿${fmt(m.amount)}</div></div>`).join(''); }).join(''); }
+      return `<div class="dayh"><span>${thDate(d)}</span><span class="${tot>=0?'inc':'exp'}">${tot>=0?'+':'−'}฿${fmt(Math.abs(tot))}</span></div>`+g[d].map(m=>`<div class="row-i" onclick="openForm('money','${m.id}')"><div class="em">${CAT_EMO[m.category]||'📌'}</div><div class="rm"><div class="rt">${esc(m.note||m.category)}</div><div class="rs">${esc(m.category)}${m.type==='expense'&&!Number(m.budget)?'<span class="tag w">นอกงบ</span>':''}${fTag(m)}</div></div><div class="ra ${m.type==='income'?'inc':'exp'}">${m.type==='income'?'+':'−'}฿${fmt(m.amount)}</div></div>`).join(''); }).join(''); }
   h+='</div>'+fab('money');
   return h;
 }
@@ -1371,7 +1376,7 @@ function taskRow(t){
   const od=isOver(t), done=Number(t.done);
   const meta=[t.date?`<span class="${od?'od':''}">${od?'เลยกำหนด · ':''}${thShort(t.date)}${t.time?' · '+t.time+' น.':''}</span>`:'<span>ยังไม่กำหนดวัน</span>', TASK_EMO[t.kind]+' '+esc(t.kind), t.repeat?'🔁 '+({daily:'ทุกวัน',weekly:'ทุกสัปดาห์',monthly:'ทุกเดือน'}[t.repeat]):''].filter(Boolean).join(' · ');
   return `<div class="row-i"><button class="chk ${done?'done':''}" onclick="event.stopPropagation();toggleTask('${t.id}')" aria-label="ทำเสร็จ">${done?'✓':''}</button>
-    <div class="rm" onclick="openForm('tasks','${t.id}')"><div class="rt" style="${done?'text-decoration:line-through;color:#9AA69E':''}">${esc(t.title)}</div><div class="rs">${meta}</div>${t.note?`<div class="rs">${esc(t.note.slice(0,90))}${t.note.length>90?'…':''}</div>`:''}</div></div>`;
+    <div class="rm" onclick="openForm('tasks','${t.id}')"><div class="rt" style="${done?'text-decoration:line-through;color:#9AA69E':''}">${esc(t.title)}</div><div class="rs">${meta}${fTag(t)}</div>${t.note?`<div class="rs">${esc(t.note.slice(0,90))}${t.note.length>90?'…':''}</div>`:''}</div></div>`;
 }
 function vTasks(){
   const t=today(), open=DB.t.tasks.filter(x=>!Number(x.done)).sort((a,b)=>(a.date||'9')+(a.time||'')<(b.date||'9')+(b.time||'')?-1:1);
@@ -1416,7 +1421,7 @@ function vWork(){
   const byK={}; list.forEach(w=>byK[w.kind]=(byK[w.kind]||0)+1);
   let h=head('💼 ภาระงาน & การพัฒนาตนเอง',rounds.length?`<select style="width:auto" onchange="workRound=this.value;render()">${rounds.map(r=>`<option ${r===workRound?'selected':''}>${esc(r)}</option>`).join('')}</select>`:'');
   h+=`<div class="stats"><div class="stat"><div class="k">รอบประเมิน ${esc(workRound||'-')}</div><div class="v">${list.length} รายการ</div></div>${Object.entries(byK).map(([k,n])=>`<div class="stat"><div class="k">${esc(k)}</div><div class="v">${n}</div></div>`).join('')}</div>`;
-  h+=`<div class="card">${list.length?list.map(w=>`<div class="row-i" onclick="openForm('work','${w.id}')"><div class="em">💼</div><div class="rm"><div class="rt">${esc(w.title)}${w.status==='รอยืนยัน'?'<span class="tag w">รอยืนยัน</span>':''}</div><div class="rs">${thDate(w.date)}${w.time?' · '+w.time+' น.':''} · ${esc(w.kind)}${w.note?' · '+esc(w.note):''}</div></div></div>`).join(''):'<div class="empty">ยังไม่มีรายการในรอบนี้</div>'}</div>`+fab('work');
+  h+=`<div class="card">${list.length?list.map(w=>`<div class="row-i" onclick="openForm('work','${w.id}')"><div class="em">💼</div><div class="rm"><div class="rt">${esc(w.title)}${w.status==='รอยืนยัน'?'<span class="tag w">รอยืนยัน</span>':''}${fTag(w)}</div><div class="rs">${thDate(w.date)}${w.time?' · '+w.time+' น.':''} · ${esc(w.kind)}${w.note?' · '+esc(w.note):''}</div></div></div>`).join(''):'<div class="empty">ยังไม่มีรายการในรอบนี้</div>'}</div>`+fab('work');
   return h;
 }
 
@@ -1452,11 +1457,11 @@ function vRubber(){
   else{
     const paidTag=x=>!x.c?'':(Number(x.r.paid)?'<span class="tag">จ่ายคนงานแล้ว</span>':'<span class="tag w">ค้างจ่ายคนงาน</span>');
     h+=`<div class="rcards">`+rows.map(x=>{const r=x.r,c=x.c; return `<div class="row-i" onclick="openForm('rubber','${r.id}')" style="align-items:flex-start"><div class="em">${r.status==='หยุด'?'😴':r.status==='ตัดยาง'?'🌳':'📦'}</div><div class="rm"><div class="rt">${thDate(r.date)} · ${esc(r.status)}${r.kind&&r.status!=='หยุด'&&r.kind!==r.status?` (${esc(r.kind)})`:''}</div>
-      <div class="rs">${[r.weight?fmtN(r.weight)+' กก.':'',r.receipt?'ใบรับ '+esc(r.receipt):'',r.price?'฿'+r.price+'/กก.แห้ง':'',r.drc?'DRC '+r.drc+'%':'',r.saleDate?'ขาย '+thShort(r.saleDate):''].filter(Boolean).join(' · ')}</div>
+      <div class="rs">${[r.weight?fmtN(r.weight)+' กก.':'',r.receipt?'ใบรับ '+esc(r.receipt):'',r.price?'฿'+r.price+'/กก.แห้ง':'',r.drc?'DRC '+r.drc+'%':'',r.saleDate?'ขาย '+thShort(r.saleDate):''].filter(Boolean).join(' · ')}${fTag(r)}</div>
       ${c?`<div class="rs">คนงาน ฿${fmt(c.worker)} (${c.wp}%) · เรา ฿${fmt(c.owner)} ${paidTag(x)}</div>`:''}${r.note?`<div class="rs">${esc(r.note)}</div>`:''}</div>
       <div class="ra">${c?(c.est?'≈ ':'')+'฿'+fmt(c.gross):''}</div></div>`;}).join('')+`</div>`;
     h+=`<table class="rtable"><thead><tr><th>วันที่</th><th class="l">สถานะ / ชนิด</th><th>น้ำหนัก (กก.)</th><th>ราคา</th><th>DRC %</th><th>ยอดขาย</th><th>คนงาน</th><th>เจ้าของ</th><th>วันที่ขาย</th><th>ใบรับ</th><th>จ่ายคนงาน</th></tr></thead><tbody>`+
-      rows.map(x=>{const r=x.r,c=x.c; return `<tr class="rr" onclick="openForm('rubber','${r.id}')"><td>${thShort(r.date)}</td><td class="l">${esc(r.status)}${r.kind&&r.status!=='หยุด'&&r.kind!==r.status?' · '+esc(r.kind):''}${r.note?`<div class="rs" style="white-space:normal">${esc(r.note)}</div>`:''}</td><td>${r.weight?fmtN(r.weight):''}</td><td>${r.price||''}</td><td>${r.drc||''}</td>
+      rows.map(x=>{const r=x.r,c=x.c; return `<tr class="rr" onclick="openForm('rubber','${r.id}')"><td>${thShort(r.date)}${fTag(r)}</td><td class="l">${esc(r.status)}${r.kind&&r.status!=='หยุด'&&r.kind!==r.status?' · '+esc(r.kind):''}${r.note?`<div class="rs" style="white-space:normal">${esc(r.note)}</div>`:''}</td><td>${r.weight?fmtN(r.weight):''}</td><td>${r.price||''}</td><td>${r.drc||''}</td>
         <td><b>${c?(c.est?'≈ ':'')+fmt(c.gross):''}</b></td><td>${c?fmt(c.worker)+` <span class="rs">(${c.wp}%)</span>`:''}</td><td class="inc">${c?fmt(c.owner):''}</td><td>${thShort(r.saleDate)}</td><td>${esc(r.receipt||'')}</td><td>${c?(Number(r.paid)?'✓':'<span class="od">ค้าง</span>'):''}</td></tr>`;}).join('')+`</tbody></table>`;
   }
   return h+'</div>'+fab('rubber');
@@ -1476,30 +1481,33 @@ function vDiary(){
   if(diaryQ) list=list.filter(d=>(d.text+d.date).includes(diaryQ));
   return head('📓 บันทึกรายวัน')+`<input class="search" id="dq" placeholder="ค้นหาในบันทึก" value="${esc(diaryQ)}" oninput="diaryQ=this.value;diaryList()">`+`<div id="dlist">${diaryHtml(list)}</div>`+fab('diary');
 }
-function diaryHtml(list){ return `<div class="card">${list.length?list.map(d=>`<div class="row-i" onclick="openForm('diary','${d.id}')" style="align-items:flex-start"><div class="rm"><div class="rs" style="font-weight:600;color:#5C6B62">${thDate(d.date)}</div><div style="font-size:14.5px;line-height:1.6;margin-top:2px;white-space:pre-wrap">${esc(d.text)}</div></div></div>`).join(''):'<div class="empty">ไม่พบบันทึก</div>'}</div>`; }
+function diaryHtml(list){ return `<div class="card">${list.length?list.map(d=>`<div class="row-i" onclick="openForm('diary','${d.id}')" style="align-items:flex-start"><div class="rm"><div class="rs" style="font-weight:600;color:#5C6B62">${thDate(d.date)}${fTag(d)}</div><div style="font-size:14.5px;line-height:1.6;margin-top:2px;white-space:pre-wrap">${esc(d.text)}</div></div></div>`).join(''):'<div class="empty">ไม่พบบันทึก</div>'}</div>`; }
 function diaryList(){ let l=[...DB.t.diary].sort((a,b)=>a.date<b.date?1:-1); if(diaryQ) l=l.filter(d=>(d.text+d.date).includes(diaryQ)); $('#dlist').innerHTML=diaryHtml(l); }
 
 // ============================================================
 //  ฟอร์มเพิ่ม/แก้ไข (ใช้ร่วมกันทุกเมนู)
 // ============================================================
+const filesOf = r => { try { const a = JSON.parse(r.files||'[]'); return Array.isArray(a)?a:[]; } catch(e){ return []; } };
+const fTag = r => { const n=filesOf(r).length; return n?`<span class="tag">📎 ${n}</span>`:''; };
 const FORMS = {
   money:{title:'รายการเงิน',fields:[
     {k:'type',l:'ประเภท',t:'select',o:[['expense','รายจ่าย'],['income','รายรับ']],re:1},
     {k:'date',l:'วันที่',t:'date'},{k:'amount',l:'จำนวนเงิน (บาท)',t:'number',req:1},
     {k:'category',l:'หมวดหมู่',t:'select',o:v=>(v.type==='income'?INC_CATS:EXP_CATS).map(c=>[c,(CAT_EMO[c]||'')+' '+c])},
     {k:'note',l:'รายละเอียด',t:'text'},
+    {k:'files',l:'📎 แนบรูป / ใบเสร็จ',t:'files'},
     {k:'budget',l:'นับรวมในงบใช้จ่าย',t:'check',show:v=>v.type==='expense'}],
     def:()=>({type:'expense',date:today(),category:EXP_CATS[0],budget:1})},
   tasks:{title:'นัดหมาย / งาน',fields:[
     {k:'title',l:'เรื่อง',t:'text',req:1},{k:'kind',l:'ประเภท',t:'select',o:TASK_KINDS.map(x=>[x,TASK_EMO[x]+' '+x])},
     {k:'date',l:'วันที่ (เว้นว่างได้ ถ้ายังไม่กำหนด)',t:'date'},{k:'time',l:'เวลา (ไม่ใส่ก็ได้)',t:'time'},
     {k:'lead',l:'แจ้งเตือน',t:'select',o:LEADS},{k:'repeat',l:'ทำซ้ำ',t:'select',o:[['','ไม่ซ้ำ'],['daily','ทุกวัน'],['weekly','ทุกสัปดาห์'],['monthly','ทุกเดือน']]},
-    {k:'note',l:'หมายเหตุ',t:'area'},{k:'done',l:'เสร็จแล้ว',t:'check'}],
+    {k:'note',l:'หมายเหตุ',t:'area'},{k:'files',l:'📎 แนบรูป / เอกสาร',t:'files'},{k:'done',l:'เสร็จแล้ว',t:'check'}],
     def:()=>({kind:'นัดหมาย',date:today(),lead:'60',repeat:'',done:0})},
   work:{title:'ภาระงาน / พัฒนาตนเอง',fields:[
     {k:'title',l:'กิจกรรม',t:'text',req:1},{k:'date',l:'วันที่',t:'date'},{k:'time',l:'เวลา',t:'time'},
     {k:'kind',l:'ประเภทภาระงาน',t:'select',o:WORK_KINDS},{k:'round',l:'รอบประเมิน (เช่น 1/2570)',t:'text'},
-    {k:'status',l:'สถานะ',t:'select',o:['ยืนยันแล้ว','รอยืนยัน']},{k:'note',l:'หมายเหตุ',t:'area'}],
+    {k:'status',l:'สถานะ',t:'select',o:['ยืนยันแล้ว','รอยืนยัน']},{k:'note',l:'หมายเหตุ',t:'area'},{k:'files',l:'📎 แนบรูปกิจกรรม / หลักฐาน',t:'files'}],
     def:()=>({date:today(),kind:WORK_KINDS[0],round:workRound||'1/2570',status:'ยืนยันแล้ว'})},
   rubber:{title:'ยางพารา / การขาย',fields:[
     {k:'date',l:'วันที่ตัด / รับยาง',t:'date'},{k:'status',l:'สถานะ',t:'select',o:['ตัดยาง','หยุด','ขายเศษยาง','ขี้ยาง'],re:1},
@@ -1512,14 +1520,15 @@ const FORMS = {
     {k:'saleDate',l:'วันที่ขาย / รับเงิน',t:'date',show:v=>v.status!=='หยุด'},
     {k:'share',l:'% ส่วนแบ่งคนงาน (ว่าง = ใช้ค่ามาตรฐานในตั้งค่า)',t:'number',step:'0.1',show:v=>v.status!=='หยุด'},
     {k:'paid',l:'จ่ายส่วนแบ่งคนงานแล้ว',t:'check',show:v=>v.status!=='หยุด'},
+    {k:'files',l:'📎 แนบรูปใบรับซื้อ',t:'files'},
     {k:'note',l:'หมายเหตุ',t:'area'}],
     def:()=>({date:today(),status:'ตัดยาง',kind:'น้ำยางสด',paid:0})},
-  diary:{title:'บันทึกรายวัน',fields:[{k:'date',l:'วันที่',t:'date'},{k:'text',l:'บันทึก',t:'area',req:1,rows:7}],def:()=>({date:today()})}
+  diary:{title:'บันทึกรายวัน',fields:[{k:'date',l:'วันที่',t:'date'},{k:'text',l:'บันทึก',t:'area',req:1,rows:7},{k:'files',l:'📎 แนบรูป',t:'files'}],def:()=>({date:today()})}
 };
 let formCtx=null;
 function openForm(tb,id=null,pre={}){
   const F=FORMS[tb]; const rec=id?{...DB.t[tb].find(x=>x.id===id)}:{...F.def(),...pre};
-  formCtx={tb,id,vals:rec}; drawForm();
+  formCtx={tb,id,vals:rec,orig:filesOf(rec).map(x=>x.i)}; drawForm();
 }
 function drawForm(){
   const {tb,id,vals}=formCtx, F=FORMS[tb];
@@ -1527,15 +1536,46 @@ function drawForm(){
     let inp;
     if(f.t==='select') inp=`<select data-k="${f.k}" ${f.re?'onchange="reForm()"':''}>${o.map(x=>{const [val,lab]=Array.isArray(x)?x:[x,x];return `<option value="${esc(val)}" ${String(v)===String(val)?'selected':''}>${esc(lab)}</option>`}).join('')}</select>`;
     else if(f.t==='area') inp=`<textarea data-k="${f.k}" rows="${f.rows||3}">${esc(v)}</textarea>`;
+    else if(f.t==='files') return filesField(f);
     else if(f.t==='check') return `<div class="f"><label class="cb"><input type="checkbox" data-k="${f.k}" ${Number(v)?'checked':''} style="width:20px"> ${f.l}</label></div>`;
     else inp=`<input data-k="${f.k}" type="${f.t}" ${f.t==='number'?`inputmode="decimal" step="${f.step||'0.01'}"`:''} value="${esc(v)}">`;
     return `<div class="f"><label>${f.l}${f.req?' *':''}</label>${inp}</div>`; };
-  $('#modal').innerHTML=`<div class="sheet-bg" onclick="if(event.target===this)closeForm()"><div class="sheet"><h3>${id?'แก้ไข':'เพิ่ม'} · ${F.title}</h3>${F.fields.map(fld).join('')}
-    <div style="display:flex;gap:8px;margin-top:6px"><button class="btn g" style="flex:1" onclick="saveForm()">บันทึก</button><button class="btn" onclick="closeForm()">ยกเลิก</button>${id?`<button class="btn danger" onclick="delForm()">ลบ</button>`:''}</div></div></div>`;
+  $('#modal').innerHTML=`<div class="sheet-bg" onclick="if(event.target===this)cancelForm()"><div class="sheet"><h3>${id?'แก้ไข':'เพิ่ม'} · ${F.title}</h3>${F.fields.map(fld).join('')}
+    <div style="display:flex;gap:8px;margin-top:6px"><button class="btn g" style="flex:1" onclick="saveForm()">บันทึก</button><button class="btn" onclick="cancelForm()">ยกเลิก</button>${id?`<button class="btn danger" onclick="delForm()">ลบ</button>`:''}</div></div></div>`;
 }
 function readForm(){ document.querySelectorAll('#modal [data-k]').forEach(e=>{ formCtx.vals[e.dataset.k]= e.type==='checkbox'?(e.checked?1:0):e.value; }); }
 function reForm(){ readForm(); const v=formCtx.vals; if(formCtx.tb==='money'){ const cs=v.type==='income'?INC_CATS:EXP_CATS; if(!cs.includes(v.category)) v.category=cs[0]; if(v.type==='income') v.budget=0; else if(v.budget===0&&!formCtx.id) v.budget=1; } drawForm(); }
 function closeForm(){ $('#modal').innerHTML=''; formCtx=null; }
+function cancelForm(){ if(formCtx){ filesOf(formCtx.vals).filter(x=>!formCtx.orig.includes(x.i)).forEach(x=>trashFile(x.i)); } closeForm(); }
+function trashFile(id){ if(cfg.url&&id) post({op:'trash',id}).catch(()=>{}); }
+
+// ---------- แนบไฟล์ (เก็บใน Google Drive ผ่าน Apps Script) ----------
+function filesField(f){
+  const list=filesOf(formCtx.vals);
+  return `<div class="f"><label>${f.l}</label><div class="thumbs">${list.map((x,i)=>`<div class="th"><a href="${esc(x.u)}" target="_blank" rel="noopener"><div class="im"><img src="https://drive.google.com/thumbnail?id=${esc(x.i)}&sz=w250" alt="" onerror="this.replaceWith(document.createTextNode('📄'))"></div></a><button class="x" onclick="rmFile(${i})" aria-label="เอาออก">✕</button></div>`).join('')}</div>
+    <button class="btn sm" type="button" onclick="document.getElementById('fileIn').click()">📎 แนบรูป / ถ่ายรูป / PDF</button>
+    <input type="file" id="fileIn" accept="image/*,application/pdf" multiple style="display:none" onchange="addFiles(this)"><div class="help" id="upMsg" style="margin-top:4px"></div></div>`;
+}
+function shrink(file){ return new Promise((res,rej)=>{
+  if(file.type==='application/pdf'){ if(file.size>6e6) return rej(new Error('PDF ใหญ่เกิน 6 MB')); const r=new FileReader(); r.onload=()=>res({mime:file.type,b64:String(r.result).split(',')[1],ext:'pdf'}); r.onerror=()=>rej(new Error('อ่านไฟล์ไม่ได้')); r.readAsDataURL(file); return; }
+  const img=new Image(), u=URL.createObjectURL(file);
+  img.onload=()=>{ const s=Math.min(1,1600/Math.max(img.width,img.height)); const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(img.width*s)); c.height=Math.max(1,Math.round(img.height*s)); c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(u); res({mime:'image/jpeg',b64:c.toDataURL('image/jpeg',0.82).split(',')[1],ext:'jpg'}); };
+  img.onerror=()=>{ URL.revokeObjectURL(u); rej(new Error('อ่านรูปไม่ได้ (ใช้ไฟล์ JPG/PNG)')); }; img.src=u; }); }
+async function addFiles(inp){
+  const fs=[...inp.files]; inp.value=''; if(!fs.length) return;
+  if(!cfg.url){ toast('ต้องเชื่อม Google Sheet ก่อนจึงแนบรูปได้ (ตั้งค่า)'); return; }
+  if(!navigator.onLine){ toast('ต้องออนไลน์เพื่อแนบรูปค่ะ'); return; }
+  readForm(); const ctx=formCtx; const msg=()=>$('#upMsg'); let list=filesOf(ctx.vals);
+  for(let k=0;k<fs.length;k++){
+    if(msg()) msg().textContent='กำลังอัปโหลด '+(k+1)+'/'+fs.length+' …';
+    try{ const s=await shrink(fs[k]); const nm=ctx.tb+'-'+(ctx.vals.date||today())+'-'+Date.now().toString(36)+'.'+s.ext;
+      const r=await post({op:'upload',name:nm,mime:s.mime,data:s.b64}); if(!r.ok) throw new Error(r.error||'อัปโหลดไม่สำเร็จ');
+      list.push({i:r.file.id,u:r.file.url,n:r.file.name}); ctx.vals.files=JSON.stringify(list); }
+    catch(e){ toast('แนบไม่สำเร็จ: '+e.message); }
+  }
+  if(formCtx===ctx){ ctx.vals.files=JSON.stringify(list); drawForm(); const m=$('#upMsg'); if(m) m.textContent='✓ แนบแล้ว — กด “บันทึก” เพื่อเก็บรายการ'; }
+}
+function rmFile(i){ readForm(); const l=filesOf(formCtx.vals); l.splice(i,1); formCtx.vals.files=JSON.stringify(l); drawForm(); }
 function saveForm(){
   readForm(); const {tb,id,vals}=formCtx, F=FORMS[tb];
   for(const f of F.fields){ if(f.req&&(vals[f.k]===''||vals[f.k]==null||(f.t==='number'&&!(+vals[f.k]>0)))){ toast('กรุณากรอก: '+f.l); return; } }
@@ -1545,9 +1585,10 @@ function saveForm(){
   if(tb==='money'&&!id){ const d=DB.t.money.find(m=>m.date===rec.date&&m.type===rec.type&&m.category===rec.category&&+m.amount===+rec.amount&&m.note===rec.note);
     if(d&&!confirm('⚠️ มีรายการเหมือนกันนี้แล้วในวันเดียวกัน บันทึกซ้ำอีกใช่ไหมคะ?')) return; }
   if(tb==='tasks'&&!rec.date){ rec.time=''; rec.lead=-1; }
+  const cur=filesOf(rec).map(x=>x.i); (formCtx.orig||[]).filter(i=>!cur.includes(i)).forEach(trashFile);
   upsert(tb,rec); closeForm(); render(); checkReminders(); toast('✓ บันทึกแล้วค่ะ');
 }
-function delForm(){ if(!confirm('ลบรายการนี้ใช่ไหมคะ?')) return; remove(formCtx.tb,formCtx.id); closeForm(); render(); toast('🗑️ ลบแล้วค่ะ'); }
+function delForm(){ if(!confirm('ลบรายการนี้ใช่ไหมคะ? (ไฟล์แนบจะถูกย้ายไปถังขยะใน Drive ด้วย)')) return; filesOf(formCtx.vals).forEach(x=>trashFile(x.i)); remove(formCtx.tb,formCtx.id); closeForm(); render(); toast('🗑️ ลบแล้วค่ะ'); }
 
 // ============================================================
 //  แจ้งเตือน (ขณะเปิดแอป) + ส่งออกปฏิทิน

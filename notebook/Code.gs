@@ -11,11 +11,11 @@ const TOKEN = 'เปลี่ยนเป็นรหัสของคุณ�
 
 // หัวคอลัมน์ของแต่ละชีต (ต้องตรงกับแอป — ห้ามเปลี่ยนชื่อ/ลำดับ)
 const SCHEMA = {
-  money:  ['id','date','type','category','note','amount','budget','updatedAt'],
-  work:   ['id','date','time','title','kind','round','status','note','updatedAt'],
-  diary:  ['id','date','text','updatedAt'],
-  rubber: ['id','date','status','kind','weight','receipt','price','drc','amount','saleDate','share','paid','note','updatedAt'],
-  tasks:  ['id','date','time','title','kind','lead','repeat','done','note','updatedAt']
+  money:  ['id','date','type','category','note','amount','budget','files','updatedAt'],
+  work:   ['id','date','time','title','kind','round','status','note','files','updatedAt'],
+  diary:  ['id','date','text','files','updatedAt'],
+  rubber: ['id','date','status','kind','weight','receipt','price','drc','amount','saleDate','share','paid','note','files','updatedAt'],
+  tasks:  ['id','date','time','title','kind','lead','repeat','done','note','files','updatedAt']
 };
 const TEXT_COLS = ['id','date','time','round','receipt','saleDate','updatedAt']; // เก็บเป็นข้อความ กัน Sheets แปลงวันที่เอง
 const NUM_COLS = { money:['amount','budget'], rubber:['weight','price','drc','amount','share','paid'], tasks:['lead','done'] };
@@ -40,6 +40,8 @@ function handle_(p) {
     if (op === 'upsert')  { upsert_(p.sheet, p.rows || []); return out_({ ok: true }); }
     if (op === 'delete')  { remove_(p.sheet, p.id);         return out_({ ok: true }); }
     if (op === 'setting') { setSetting_(p.key, p.value);    return out_({ ok: true }); }
+    if (op === 'upload')  { return out_({ ok: true, file: upload_(p) }); }
+    if (op === 'trash')   { trashFile_(p.id);               return out_({ ok: true }); }
     return out_({ ok: false, error: 'ไม่รู้จักคำสั่ง: ' + op });
   } catch (err) {
     return out_({ ok: false, error: String(err && err.message || err) });
@@ -154,6 +156,27 @@ function setSetting_(key, value) {
     }
   }
   st.appendRow([key, value]);
+}
+
+// ---------------------------------------------------------------- ไฟล์แนบ (Google Drive)
+// เก็บในโฟลเดอร์ "สมุดงานของฉัน-ไฟล์แนบ" ใน Drive ของเจ้าของสคริปต์ (ส่วนตัว ไม่แชร์ใคร)
+function folder_() {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty('FOLDER_ID');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  var it = DriveApp.getFoldersByName('สมุดงานของฉัน-ไฟล์แนบ');
+  var f = it.hasNext() ? it.next() : DriveApp.createFolder('สมุดงานของฉัน-ไฟล์แนบ');
+  props.setProperty('FOLDER_ID', f.getId());
+  return f;
+}
+function upload_(p) {
+  if (!p.data) throw new Error('ไม่มีข้อมูลไฟล์');
+  var blob = Utilities.newBlob(Utilities.base64Decode(p.data), p.mime || 'application/octet-stream', p.name || 'file');
+  var f = folder_().createFile(blob);
+  return { id: f.getId(), url: f.getUrl(), name: f.getName() };
+}
+function trashFile_(id) {
+  try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {}
 }
 
 // ---------------------------------------------------------------- แจ้งเตือนทางอีเมล / LINE (ไม่บังคับ)
